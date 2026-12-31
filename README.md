@@ -43,7 +43,7 @@
 - **Installed** software from all sources, sorted by name, size, install date or last update.
 - **Package files**: opens `.eopkg`, `.flatpak` and `.flatpakref` files.
 - **Firmware** updates through fwupd.
-- **Maintenance**: cache cleanup, unused dependencies and runtimes, package checks and repair, rebuilding the
+- **Maintenance**: cache cleanup, unused dependencies and runtimes, data left by removed Flatpak apps, package checks and repair, rebuilding the
   package database, system triggers, boot manager update, and update history with roll back.
 - **Background check** with a notification when updates are available.
 

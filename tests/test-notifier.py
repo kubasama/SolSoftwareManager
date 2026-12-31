@@ -4,8 +4,13 @@ import json, os
 import subprocess
 import sys
 import tempfile
+import time
 
 exe = sys.argv[1]
+# On Solus the sync notes are there too, and tests don't use the network.
+notes_data = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notes", "sync-notes", "tests", "data")
+os.environ["SOL_SM_SYNC_NOTES_FILE"] = os.path.join(notes_data, "sync-notes.json")
+os.environ["SOL_SM_SYNC_FEED_FILE"] = os.path.join(notes_data, "sync-notes.xml")
 failures = 0
 
 
@@ -29,11 +34,26 @@ with tempfile.TemporaryDirectory() as cfg:
     snap = os.path.join(cfg, "sol-sm", "updates.json")
     saved = json.load(open(snap)) if os.path.exists(snap) else []
     check("the list is saved for the app", len(saved) >= 17 and all("backend" in p and "name" in p for p in saved), len(saved))
-    check("an open app is told", os.path.exists(os.path.join(cfg, "sol-sm", "background-check")))
+    stamp = os.path.join(cfg, "sol-sm", "background-check")
+    check("an open app is told, with the time", os.path.exists(stamp) and abs(int(open(stamp).read()) - time.time()) < 60)
+    with open(stamp, "w") as f:
+        f.write("1000\n")
+    subprocess.run([exe, "--check"], env=dict(env, SOL_SM_MOCK_FAIL_REFRESH="1"), capture_output=True, text=True, timeout=60)
+    check("a check that missed a source isn't the last one", int(open(stamp).read()) == 1000, open(stamp).read())
     again = subprocess.run([exe, "--check"], env=env, capture_output=True, text=True, timeout=60)
     check("same updates, same key", again.stdout.split("\n")[0] == lines[0])
 
+    asked = os.path.join(cfg, "asked")
+    subprocess.run([exe, "--check"], env=dict(env, SOL_SM_MOCK_NOTES_LOG=asked), capture_output=True, text=True, timeout=60)
+    check("the notes about the updates are fetched too", os.path.exists(asked))
     os.makedirs(os.path.join(cfg, "sol-sm"), exist_ok=True)
+    with open(os.path.join(cfg, "sol-sm", "settings.ini"), "w") as f:
+        f.write("[notes]\ndisabled=mock-notes;\n")
+    if os.path.exists(asked):
+        os.remove(asked)
+    subprocess.run([exe, "--check"], env=dict(env, SOL_SM_MOCK_NOTES_LOG=asked), capture_output=True, text=True, timeout=60)
+    check("but not if they are switched off", not os.path.exists(asked))
+
     with open(os.path.join(cfg, "sol-sm", "settings.ini"), "w") as f:
         f.write("[updates]\nnotify=false\n")
     quiet = subprocess.run([exe, "--check"], env=env, capture_output=True, text=True, timeout=60)

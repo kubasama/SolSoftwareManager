@@ -1,4 +1,4 @@
-project('sol-sm', 'vala', 'c', version: '0.3.0', meson_version: '>= 0.64')
+project('sol-sm', 'vala', 'c', version: '0.4.0', meson_version: '>= 0.64')
 
 glib = dependency('glib-2.0')
 json_glib = dependency('json-glib-1.0')
@@ -39,6 +39,7 @@ libsolsm = static_library('solsm',
   'lib/web.vala',
   'lib/xml-reader.vala',
   'lib/load-gate.vala',
+  'lib/load-timer.vala',
   'lib/json-util.vala',
   'lib/appstream.vala',
   compat_vapis,
@@ -92,6 +93,7 @@ test('power', executable('test-power', 'tests/test-power.vala', 'app/power.vala'
 test('program-file', executable('test-program-file', 'tests/test-program-file.vala', 'app/program-file.vala', test_check,
      dependencies: [solsm_dep, meson.get_compiler('vala').find_library('posix')]))
 test('command', executable('test-command', 'tests/test-command.vala', test_check, dependencies: [solsm_dep]))
+test('web', executable('test-web', 'tests/test-web.vala', test_check, dependencies: [solsm_dep]))
 test('image-cache', executable('test-image-cache', 'tests/test-image-cache.vala', 'app/image-cache.vala', test_check,
      dependencies: [solsm_dep, meson.get_compiler('vala').find_library('posix')]))
 test('format', executable('test-format', 'tests/test-format.vala', 'app/format.vala', 'app/update-model.vala',

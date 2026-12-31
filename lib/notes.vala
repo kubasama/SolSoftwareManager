@@ -15,6 +15,13 @@ namespace SolSM {
         public NotesLink (string label, string url) { this.label = label; this.url = url; }
     }
 
+    /* A piece of the whole text: running text, or with a title a section that starts folded. */
+    public class NotesPart : Object {
+        public string title;
+        public string markup;
+        public NotesPart (string title, string markup) { this.title = title; this.markup = markup; }
+    }
+
     /* One card. */
     public class Notes : Object {
         public string title = "";
@@ -25,6 +32,20 @@ namespace SolSM {
         /* The same as GtkLabel markup. "" if there is none. */
         public string markup = "";
         public string excerpt_markup = "";
+        /* The markup in pieces, if some of it is better folded, such as long lists. Empty if not. */
+        public GenericArray<NotesPart> parts = new GenericArray<NotesPart> ();
+
+        /* Whether a card would look the same. */
+        public bool same_as (Notes o) {
+            if (title != o.title || excerpt != o.excerpt || full_text != o.full_text || markup != o.markup
+                || excerpt_markup != o.excerpt_markup || links.length != o.links.length
+                || parts.length != o.parts.length) return false;
+            for (int i = 0; i < parts.length; i++)
+                if (parts[i].title != o.parts[i].title || parts[i].markup != o.parts[i].markup) return false;
+            for (int i = 0; i < links.length; i++)
+                if (links[i].label != o.links[i].label || links[i].url != o.links[i].url) return false;
+            return true;
+        }
     }
 
     /* When a provider's notes are shown. */
@@ -62,8 +83,15 @@ namespace SolSM {
         /*
          * The current notes, or null if there are none or they can't be had.
          * Never throws, as updates don't wait for news. Asked each time the
-         * Updates page reloads, so downloads should be cached.
+         * Updates page reloads, so downloads should be cached. The background
+         * check asks too, in a process of its own, so the cache is on the disk.
          */
         public abstract async Notes? fetch_notes (Cancellable? cancellable = null);
+
+        /*
+         * What is known without a download, or null. The page shows it at once,
+         * until fetch_notes () has an answer. Must be quick.
+         */
+        public virtual Notes? saved_notes () { return null; }
     }
 }

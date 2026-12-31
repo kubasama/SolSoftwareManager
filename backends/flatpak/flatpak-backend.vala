@@ -32,6 +32,11 @@ namespace SolSM.Fp {
         public Bytes? flatpakref = null;
         public string? file_name = null;
         public uint64 file_installed_size = 0;
+        /* A bundle's own build, and the installed one it would replace, see compare_file (). */
+        public string? file_commit = null;
+        public uint64 file_time = 0;
+        public Flatpak.InstalledRef? replaces = null;
+        public FileBuild file_build = FileBuild.NEW;
         /* A .flatpakrepo the file names for its runtime. */
         public string? runtime_repo = null;
         /* Addresses of the remotes its installation adds, as the plan said. No others are added. */
@@ -117,119 +122,196 @@ namespace SolSM.Fp {
         }
         private HashTable<string, ParsedCatalog> catalogs = new HashTable<string, ParsedCatalog> (str_hash, str_equal);
 
-        /* A remote's catalog, parsed again only when the file changed. Only the loader calls it. */
+        /* A remote's catalog, parsed again only when the file changed. */
         private GenericArray<AppInfo> catalog_of (File xml, string icons) throws Error {
             var info = xml.query_info (FileAttribute.TIME_MODIFIED + "," + FileAttribute.STANDARD_SIZE,
                                        FileQueryInfoFlags.NONE);
             var key = "%s:%s".printf (info.get_attribute_uint64 (FileAttribute.TIME_MODIFIED).to_string (),
                                       info.get_size ().to_string ());
             var path = xml.get_path ();
-            var hit = catalogs.lookup (path);
-            if (hit != null && hit.key == key) return hit.apps;
+            lock (catalogs) {
+                var hit = catalogs.lookup (path);
+                if (hit != null && hit.key == key) return hit.apps;
+            }
             var parsed = new ParsedCatalog ();
             parsed.key = key;
             parsed.apps = AppStream.parse (xml, { icons });
-            catalogs.insert (path, parsed);
+            lock (catalogs) { catalogs.insert (path, parsed); }
             return parsed.apps;
         }
 
+        /* One remote's catalog, to read. */
+        private class CatalogFile {
+            public string remote;
+            public File xml;
+            public string icons;
+            public GenericArray<AppInfo>? apps = null;
+        }
+
+        /* What loading one installation gives: its entries, or what went wrong. */
+        private class Loaded {
+            public HashTable<string, Entry> entries = new HashTable<string, Entry> (str_hash, str_equal);
+            public Error? error = null;
+        }
+
+        /*
+         * Each installation loads on a thread of its own, as reading the catalogs
+         * takes a while and asking the remotes for updates waits for the network.
+         */
         private void load_sync (Cancellable? c) throws Error {
+            var threads = new GenericArray<Thread<Loaded>> ();
+            foreach (var inst in installs) threads.add (load_thread (inst, c));
+
             var fresh = new HashTable<string, Entry> (str_hash, str_equal);
-            string arch = Flatpak.get_default_arch ();
+            Error? error = null;
+            foreach (var t in threads) {
+                var part = t.join ();   // all of them, also after an error
+                if (part.error != null && error == null) error = part.error;
+                foreach (var e in part.entries.get_values ()) fresh.insert (e.id, e);   // ids start with the installation
+            }
+            if (error != null) throw error;
 
-            foreach (var inst in installs) {
-                var iname = inst_name (inst);
-                // Changes through flatpak's system helper or the flatpak command
-                // aren't in libflatpak's cached state; read it all again.
-                try { inst.drop_caches (c); } catch (Error e) { warning ("flatpak: drop_caches: %s", e.message); }
+            lock (entries) {
+                entries = fresh;
+            }
+        }
 
-                // Remotes and their AppStream data.
-                foreach (var r in inst.list_remotes (c)) {
-                    if (r.get_disabled ()) continue;
+        private Thread<Loaded> load_thread (Flatpak.Installation inst, Cancellable? c) {
+            return new Thread<Loaded> ("flatpak-load", () => {
+                var r = new Loaded ();
+                try { load_installation (inst, r.entries, c); } catch (Error e) { r.error = e; }
+                return r;
+            });
+        }
 
-                    var dir = r.get_appstream_dir (arch);
-                    var xml = dir.get_child ("appstream.xml.gz");
-                    if (!xml.query_exists ()) xml = dir.get_child ("appstream.xml");
-                    if (!xml.query_exists ()) continue;
+        /* Reads the catalogs. No libflatpak in here, so it runs next to calls to it. */
+        private Thread<bool> catalog_thread (GenericArray<CatalogFile> files, string iname) {
+            return new Thread<bool> ("flatpak-catalogs", () => {
+                var timer = new LoadTimer ();
+                foreach (var f in files) {
                     try {
-                        var apps = catalog_of (xml, Path.build_filename (dir.get_path (), "icons", "%s"));
-                        foreach (var a in apps) {
-                            if (a.bundle == null) continue;   // no flatpak ref
-                            var e = new Entry ();
-                            e.inst_name = iname;
-                            e.inst = inst;
-                            e.ref_str = a.bundle;
-                            e.id = Scope.package_id (iname, a.bundle);
-                            e.kind = Flatpak.RefKind.APP;
-                            e.app_id = a.id;
-                            e.remote = r.get_name ();
-                            e.info = a;
-                            if (!fresh.contains (e.id)) fresh.insert (e.id, e);
-                        }
+                        f.apps = catalog_of (f.xml, f.icons);
                     } catch (Error e) {
-                        warning ("flatpak: appstream for %s: %s", r.get_name (), e.message);
+                        warning ("flatpak: appstream for %s: %s", f.remote, e.message);
                     }
+                    timer.tick ("%s: catalog of %s".printf (iname, f.remote));
                 }
+                return true;
+            });
+        }
 
-                // Installed apps and runtimes.
-                foreach (var ir in inst.list_installed_refs (c)) {
-                    var rs = ir.format_ref ();
-                    var key = Scope.package_id (iname, rs);
-                    var e = fresh.lookup (key);
-                    if (e == null) {
-                        e = new Entry ();
-                        e.inst_name = iname;
-                        e.inst = inst;
-                        e.ref_str = rs;
-                        e.id = key;
-                        fresh.insert (key, e);
-                    }
-                    e.kind = ir.get_kind ();
-                    e.app_id = ir.get_name ();
-                    e.installed = ir;
-                    e.remote = ir.get_origin ();
-                    e.retired = ir.get_eol () != null;
-                    if (e.kind == Flatpak.RefKind.APP) e.moved_to = ir.get_eol_rebase ();   // other apps may still use a runtime
-                    if (e.kind == Flatpak.RefKind.APP) e.runtime = read_runtime (ir, c);
-                }
+        private void load_installation (Flatpak.Installation inst, HashTable<string, Entry> fresh, Cancellable? c) throws Error {
+            string arch = Flatpak.get_default_arch ();
+            var iname = inst_name (inst);
+            var timer = new LoadTimer ();
+            // Changes through flatpak's system helper or the flatpak command
+            // aren't in libflatpak's cached state; read it all again.
+            try { inst.drop_caches (c); } catch (Error e) { warning ("flatpak: drop_caches: %s", e.message); }
 
-                // Updates, from cached remote metadata.
+            var files = new GenericArray<CatalogFile> ();
+            foreach (var r in inst.list_remotes (c)) {
+                if (r.get_disabled ()) continue;
+                var dir = r.get_appstream_dir (arch);
+                var f = new CatalogFile ();
+                f.remote = r.get_name ();
+                f.xml = dir.get_child ("appstream.xml.gz");
+                if (!f.xml.query_exists ()) f.xml = dir.get_child ("appstream.xml");
+                if (!f.xml.query_exists ()) continue;
+                f.icons = Path.build_filename (dir.get_path (), "icons", "%s");
+                files.add (f);
+            }
+            timer.tick (iname + ": remotes");
+
+            // Everything that can wait for the network or the disk, while the catalogs are read.
+            var reading = catalog_thread (files, iname);
+            GenericArray<weak Flatpak.InstalledRef>? installed = null, updates = null, unused = null;
+            Error? error = null;
+            try {
+                installed = inst.list_installed_refs (c);
+                timer.tick (iname + ": installed");
+            } catch (Error e) { error = e; }
+            if (error == null) {
                 try {
-                    foreach (var ur in inst.list_installed_refs_for_update (c)) {
-                        var e = fresh.lookup (Scope.package_id (iname, ur.format_ref ()));
-                        if (e == null) continue;
-                        e.has_update = true;
-                        // So the Updates page shows the size before anything is planned.
-                        var next = offered (e, Flatpak.QueryFlags.ONLY_CACHED, c)
-                                   ?? offered (e, Flatpak.QueryFlags.NONE, c);   // local remotes have no cached summary
-                        if (next == null) continue;
-                        if (next.get_eol () != null) e.retired = true;
-                        if (e.kind == Flatpak.RefKind.APP && next.get_eol_rebase () != null) e.moved_to = next.get_eol_rebase ();
-                        e.update_commit = next.get_commit ();
-                        e.update_size = next.get_download_size ();
-                        e.update_size_known = e.update_size > 0;
-                    }
+                    updates = inst.list_installed_refs_for_update (c);
                 } catch (Error e) {
                     warning ("flatpak: checking updates (%s): %s", iname, e.message);
                 }
+                timer.tick (iname + ": list of updates");
+                try { unused = inst.list_unused_refs (null, c); } catch (Error e) { /* older libflatpak */ }
+                timer.tick (iname + ": unused runtimes");
+            }
+            reading.join ();
+            if (error != null) throw error;
+            timer.tick (iname + ": waited for the catalogs");
 
-                // Flatpak deletes a remote made for one app together with that app, and then
-                // can't install its successor from it (seen in 1.14).
-                foreach (var e in fresh.get_values ()) {
-                    if (e.moved_to == null || e.inst != inst) continue;
-                    bool own = true;
-                    try { own = inst.get_remote_by_name (e.remote, c).get_noenumerate (); } catch (Error err) { }
-                    if (!own) { e.has_update = true; continue; }   // the update is the move
-                    e.moved_to = null;
+            foreach (var f in files) {
+                if (f.apps == null) continue;
+                foreach (var a in f.apps) {
+                    if (a.bundle == null) continue;   // no flatpak ref
+                    var e = new Entry ();
+                    e.inst_name = iname;
+                    e.inst = inst;
+                    e.ref_str = a.bundle;
+                    e.id = Scope.package_id (iname, a.bundle);
+                    e.kind = Flatpak.RefKind.APP;
+                    e.app_id = a.id;
+                    e.remote = f.remote;
+                    e.info = a;
+                    if (!fresh.contains (e.id)) fresh.insert (e.id, e);
                 }
+            }
 
-                // Runtimes nothing uses anymore.
-                try {
-                    foreach (var u in inst.list_unused_refs (null, c)) {
-                        var e = fresh.lookup (Scope.package_id (iname, u.format_ref ()));
-                        if (e != null) e.unused = true;
-                    }
-                } catch (Error e) { /* older libflatpak */ }
+            // Installed apps and runtimes.
+            foreach (var ir in installed) {
+                var rs = ir.format_ref ();
+                var key = Scope.package_id (iname, rs);
+                var e = fresh.lookup (key);
+                if (e == null) {
+                    e = new Entry ();
+                    e.inst_name = iname;
+                    e.inst = inst;
+                    e.ref_str = rs;
+                    e.id = key;
+                    fresh.insert (key, e);
+                }
+                e.kind = ir.get_kind ();
+                e.app_id = ir.get_name ();
+                e.installed = ir;
+                e.remote = ir.get_origin ();
+                e.retired = ir.get_eol () != null;
+                if (e.kind == Flatpak.RefKind.APP) e.moved_to = ir.get_eol_rebase ();   // other apps may still use a runtime
+                if (e.kind == Flatpak.RefKind.APP) e.runtime = read_runtime (ir, c);
+            }
+
+            if (updates != null) foreach (var ur in updates) {
+                var e = fresh.lookup (Scope.package_id (iname, ur.format_ref ()));
+                if (e == null) continue;
+                e.has_update = true;
+                // So the Updates page shows the size before anything is planned.
+                var next = offered (e, Flatpak.QueryFlags.ONLY_CACHED, c)
+                           ?? offered (e, Flatpak.QueryFlags.NONE, c);   // local remotes have no cached summary
+                if (next == null) continue;
+                if (next.get_eol () != null) e.retired = true;
+                if (e.kind == Flatpak.RefKind.APP && next.get_eol_rebase () != null) e.moved_to = next.get_eol_rebase ();
+                e.update_commit = next.get_commit ();
+                e.update_size = next.get_download_size ();
+                e.update_size_known = e.update_size > 0;
+            }
+
+            // Flatpak deletes a remote made for one app together with that app, and then
+            // can't install its successor from it (seen in 1.14).
+            foreach (var e in fresh.get_values ()) {
+                if (e.moved_to == null) continue;
+                bool own = true;
+                try { own = inst.get_remote_by_name (e.remote, c).get_noenumerate (); } catch (Error err) { }
+                if (!own) { e.has_update = true; continue; }   // the update is the move
+                e.moved_to = null;
+            }
+
+            // Runtimes nothing uses anymore.
+            if (unused != null) foreach (var u in unused) {
+                var e = fresh.lookup (Scope.package_id (iname, u.format_ref ()));
+                if (e != null) e.unused = true;
             }
 
             foreach (var e in fresh.get_values ()) {
@@ -237,10 +319,7 @@ namespace SolSM.Fp {
                 var sum = e.info != null ? e.info.summary : "";
                 e.search_text = "%s\n%s\n%s".printf (e.app_id, name, sum).down ();
             }
-
-            lock (entries) {
-                entries = fresh;
-            }
+            timer.tick (iname + ": put together");
         }
 
         /* The runtime from the installed app's metadata. */
@@ -256,6 +335,11 @@ namespace SolSM.Fp {
         }
 
         /* Entry -> Package */
+
+        /* "51 · 3f2a9c1d4e5f" */
+        private static string with_commit (string version, string commit) {
+            return "%s · %s".printf (version, commit.substring (0, int.min (12, commit.length)));
+        }
 
         private static int64 mtime (string path) {
             try {
@@ -303,8 +387,8 @@ namespace SolSM.Fp {
                         var next = e.update_commit ?? ir.get_latest_commit ();
                         string v = pkg.installed_version ?? "";
                         if (have != null && next != null && have != next) {
-                            pkg.installed_version = "%s · %s".printf (v, have.substring (0, int.min (12, have.length)));
-                            pkg.available_version = "%s · %s".printf (v, next.substring (0, int.min (12, next.length)));
+                            pkg.installed_version = with_commit (v, have);
+                            pkg.available_version = with_commit (v, next);
                         } else {
                             pkg.available_version = v;
                         }
@@ -329,6 +413,15 @@ namespace SolSM.Fp {
                 pkg.origin = e.file_name;
                 pkg.size_unknown = false;
                 pkg.installed_size = e.file_installed_size;
+                if (e.replaces != null) {
+                    pkg.file_build = e.file_build;
+                    pkg.installed_version = e.replaces.get_appdata_version () ?? e.replaces.get_branch ();
+                    if (pkg.available_version == null) pkg.available_version = e.replaces.get_branch ();
+                    if (pkg.available_version == pkg.installed_version) {   // as for updates
+                        pkg.installed_version = with_commit (pkg.installed_version, e.replaces.get_commit ());
+                        pkg.available_version = with_commit (pkg.available_version, e.file_commit);
+                    }
+                }
             }
             return pkg;
         }
@@ -341,7 +434,8 @@ namespace SolSM.Fp {
 
         /*
          * Reads a bundle or a .flatpakref. If the app is already installed,
-         * that package is returned instead.
+         * that package is returned instead, unless a bundle has another build
+         * of it: some projects only publish updates as files.
          */
         public async Package open_file (File file, Cancellable? c = null) throws Error {
             var e = new Entry ();
@@ -356,17 +450,53 @@ namespace SolSM.Fp {
                 if (is_ref) read_flatpakref (file, arch, e, c);
                 else read_bundle (file, e, c);
             }, c);
-            e.id = Scope.package_id (e.inst_name, "file:" + file.get_path ());
             e.search_text = "";
+            Entry? same = null, other = null;
             lock (entries) {
-                // Already installed (or listed by a remote): show that one.
                 foreach (var key in new string[] { Scope.package_id (Scope.SYSTEM, e.ref_str), Scope.package_id (Scope.USER, e.ref_str) }) {
                     var have = entries.lookup (key);
-                    if (have != null && have.installed != null) return to_package (have);
+                    if (have == null || have.installed == null) continue;
+                    if (e.file_commit == null || have.installed.get_commit () == e.file_commit) same = same ?? have;
+                    else other = other ?? have;
                 }
+                if (other == null && same != null) return to_package (same);
+            }
+            if (other != null) {
+                // It replaces the installed one, wherever new files would go.
+                e.inst = other.inst;
+                e.inst_name = other.inst_name;
+                var there = other.installed;
+                yield Async.exec (() => compare_file (e, there), c);
+            }
+            e.id = Scope.package_id (e.inst_name, "file:" + file.get_path ());
+            lock (entries) {
                 opened.insert (e.id, e);
                 return to_package (e);
             }
+        }
+
+        /* Flatpak too goes by the commits' dates: versions needn't be comparable, or there. Blocks. */
+        private static void compare_file (Entry e, Flatpak.InstalledRef there) {
+            var commit = there.get_commit ();
+            uint64 have = 0;
+            try {
+                var object = e.inst.get_path ().resolve_relative_path ("repo/objects/%s/%s.commit".printf (
+                    commit.substring (0, 2), commit.substring (2)));
+                have = commit_time (new Variant.from_bytes (new VariantType (COMMIT), object.load_bytes (null, null), false));
+            } catch (Error err) {
+                debug ("flatpak: date of %s: %s", commit, err.message);
+            }
+            e.replaces = there;
+            if (have == 0 || e.file_time == 0 || have == e.file_time) e.file_build = FileBuild.SAME;   // can't tell
+            else e.file_build = e.file_time > have ? FileBuild.NEWER : FileBuild.OLDER;
+        }
+
+        /* OSTree's formats of a commit, and of a file with one inside, as a bundle is. */
+        private const string COMMIT = "(a{sv}aya(say)sstayay)";
+        private const string BUNDLE = "(a{sv}tayay" + COMMIT + "aya(uayttay)a(yaytt))";
+
+        private static uint64 commit_time (Variant commit) {
+            return uint64.from_big_endian (commit.get_child_value (5).get_uint64 ());
         }
 
         private void read_bundle (File file, Entry e, Cancellable? c) throws Error {
@@ -376,6 +506,11 @@ namespace SolSM.Fp {
             e.kind = b.get_kind ();
             e.app_id = b.get_name ();
             e.file_installed_size = b.get_installed_size ();
+            e.file_commit = b.get_commit ();
+            try {
+                var data = new MappedFile (file.get_path (), false).get_bytes ();
+                e.file_time = commit_time (new Variant.from_bytes (new VariantType (BUNDLE), data, false).get_child_value (4));
+            } catch (Error err) { debug ("flatpak: date of the bundle: %s", err.message); }
             e.runtime_repo = b.get_runtime_repo_url ();
             var meta = new KeyFile ();
             try {
@@ -438,7 +573,8 @@ namespace SolSM.Fp {
                 if (kf.has_key ("Flatpak Ref", "Url")) wanted += kf.get_string ("Flatpak Ref", "Url");
             } else if (e.bundle != null) {
                 var origin = new Flatpak.BundleRef (e.bundle).get_origin ();
-                if (origin != null) wanted += origin;
+                // An app that is replaced keeps the remote it has.
+                if (origin != null && e.replaces == null) wanted += origin;
             }
             if (e.runtime_repo != null && e.runtime_repo != "") {
                 // If it can't be read, its own address is shown, and no remote is added for it.
@@ -600,7 +736,14 @@ namespace SolSM.Fp {
                     switch (a.kind) {
                     case ActionKind.INSTALL:
                         if (e.installed == null) {
-                            plan.to_install.add (pkg);
+                            if (e.replaces != null) {
+                                plan.to_upgrade.add (pkg);
+                                plan.disk_delta -= (int64) e.replaces.get_installed_size ();
+                                if (e.file_build == FileBuild.OLDER)
+                                    plan.warn (WarningKind.OWN_TEXT, { _("This version is older than the installed one, which may have saved settings it can't read.") });
+                            } else {
+                                plan.to_install.add (pkg);
+                            }
                             plan.disk_delta += (int64) (e.file_installed_size > 0 ? e.file_installed_size
                                                         : (e.info != null ? e.info.installed_size : 0));
                             if (e.file_name != null) plan.warn (WarningKind.FROM_FILE, { pkg.name, e.file_name });
@@ -824,12 +967,13 @@ namespace SolSM.Fp {
             t.new_operation.connect ((op, progress) => {
                 var name = op.get_ref ();
                 int index = started++;
+                bool removal = op.get_operation_type () == Flatpak.TransactionOperationType.UNINSTALL;
                 uint64 size = op.get_download_size ();
                 uint64 before = done_bytes;
                 Idle.add (() => {
                     stage.counts (index, n_ops);
                     sink.set_current_item (name);
-                    sink.log_line ("%s %s".printf (pass == Pass.REMOVE ? "Removing" : downloading ? "Downloading" : "Installing", name));
+                    if (downloading && !removal) sink.log_line ("Downloading " + name);
                     return Source.REMOVE;
                 });
                 progress.set_update_frequency (200);
@@ -857,10 +1001,12 @@ namespace SolSM.Fp {
             t.operation_done.connect ((op, commit, result) => {
                 done_bytes += op.get_download_size ();
                 int done = started;
-                string? installed = pass == Pass.BOTH ? op.get_ref () : null;   // right after its download
+                // The same lines, whether an installation takes one pass or two.
+                bool removal = op.get_operation_type () == Flatpak.TransactionOperationType.UNINSTALL;   // also in an update, of an app that moved
+                string? line = pass == Pass.PULL ? null : (removal ? "Removed " : "Installed ") + op.get_ref ();
                 Idle.add (() => {
                     stage.counts (done, n_ops);
-                    if (installed != null) sink.log_line ("Installed " + installed);
+                    if (line != null) sink.log_line (line);
                     return Source.REMOVE;
                 });
             });
@@ -1011,9 +1157,20 @@ namespace SolSM.Fp {
         }
 
         public MaintenanceTask[] get_maintenance_tasks () {
-            MaintenanceTask[] tasks = { new UnusedRuntimesTask (this) };
+            MaintenanceTask[] tasks = { new UnusedRuntimesTask (this), new LeftoverDataTask (this) };
             if (FileUtils.test (RepairTask.SYSTEM_FLATPAK, FileTest.IS_EXECUTABLE)) tasks += new RepairTask (this);
             return tasks;
+        }
+
+        /* The name and icon a remote has for an app, also one that isn't installed. */
+        internal void describe_app (string app_id, TaskItem item) {
+            lock (entries) {
+                foreach (var e in entries.get_values ()) {
+                    if (e.app_id != app_id || e.info == null) continue;
+                    item.title = e.info.name;
+                    if (item.icon_path == null) item.icon_path = e.info.icon_path;
+                }
+            }
         }
 
         /* Runtimes nothing uses, per installation. Blocks: call through Async. */

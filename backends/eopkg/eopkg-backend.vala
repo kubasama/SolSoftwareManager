@@ -32,11 +32,13 @@ namespace SolSM.Eopkg {
         }
     }
 
-    public class EopkgBackend : Object, Backend, SourceProvider, MaintenanceProvider, HistoryProvider, FileProvider {
+    public class EopkgBackend : Object, Backend, SourceProvider, MaintenanceProvider, HistoryProvider, FileProvider,
+                                DevelopmentPackages {
         public string     id           { get { return "eopkg"; } }
         public string     display_name { get { return _("Solus repositories"); } }
         public SourceKind source       { get { return SourceKind.SYSTEM; } }
         public bool updates_all_or_nothing () { return true; }
+        public bool list_development { get; set; default = false; }
         public bool installs_need_current_system () { return true; }
         public string short_name () { return OFFICIAL_REPO_NAME; }
         public bool can_be_disabled () { return false; }
@@ -148,9 +150,13 @@ namespace SolSM.Eopkg {
                 }
             }
             PlanStep[] r = {};
-            if (p.to_remove.length > 0) r += new PlanStep (Phase.REMOVING);
+            // What was asked for goes first. eopkg removes retired and conflicting packages after downloading.
+            bool asked = repo == 0;
+            foreach (var a in p.requested) asked |= a.kind == ActionKind.REMOVE;
+            if (p.to_remove.length > 0 && asked) r += new PlanStep (Phase.REMOVING);
             if (repo > 0) {
                 r += new PlanStep (Phase.DOWNLOADING);
+                if (p.to_remove.length > 0 && !asked) r += new PlanStep (Phase.REMOVING);
                 r += new PlanStep (Phase.INSTALLING);
             }
             if (built_group != null) {
@@ -467,23 +473,28 @@ namespace SolSM.Eopkg {
             return r;
         }
 
-        /* Names first, then summaries. -devel, -dbginfo and -32bit only if searched for. */
+        /* Names first, then summaries. -devel, -dbginfo and -32bit only if searched for, also half typed. */
         public async GenericArray<Package> search (string query, Cancellable? c = null) throws Error {
             var s = current ();
             var now = now_unix ();
             var q = query.down ().strip ();
-            bool want_sub = is_subpackage (q);
             var by_name = new GenericArray<Package> ();
+            var devel = new GenericArray<Package> ();   // below what they belong to
             var by_summary = new GenericArray<Package> ();
             var it = HashTableIter<string, Entry> (s.entries);
             unowned string n;
             unowned Entry e;
             while (it.next (out n, out e)) {
-                if (!want_sub && is_subpackage (n)) continue;
+                if (is_subpackage (n) && !asks_for_subpackage (q, n)) {
+                    // By the main package's name: "de" would find every -devel.
+                    var main = main_package (n);
+                    if (list_development && n == main + DEVEL_SUFFIX && q in main) devel.add (make_package (s, n, e, now));
+                    continue;
+                }
                 if (q in n) by_name.add (make_package (s, n, e, now));
                 else if (q in e.info.summary_down) by_summary.add (make_package (s, n, e, now));
             }
-            by_name.sort_with_data ((a, b) => {
+            foreach (var list in new GenericArray<Package>[] { by_name, devel }) list.sort_with_data ((a, b) => {
                 // exact match, then prefix, then shorter names
                 bool ae = a.name == q, be = b.name == q;
                 if (ae != be) return ae ? -1 : 1;
@@ -502,6 +513,7 @@ namespace SolSM.Eopkg {
                     else if (q in info.summary.down ()) by_summary.add (catalog_package (prov, info));
                 }
             }
+            foreach (var x in devel) by_name.add (x);
             foreach (var x in by_summary) by_name.add (x);
             return by_name;
         }

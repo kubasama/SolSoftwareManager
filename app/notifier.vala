@@ -16,7 +16,7 @@
  * Nothing if there are none. (The first key is what a notifier from before
  * 0.2.0 reads: one can still be running after an upgrade, until the next login.)
  * It also saves the list for the app (Snapshot), so the Updates page shows it
- * at once, and an open app reloads.
+ * at once, and an open app reloads. The same goes for the notes about the updates.
  *
  * SOL_SM_NOTIFIER_DELAY, SOL_SM_NOTIFIER_INTERVAL (seconds) and --once are for testing.
  */
@@ -42,11 +42,12 @@ namespace SolSM.App {
             s.apply_catalogs (registry);   // skip disabled sources
             s.apply_backends (registry);
             yield registry.load_all ();
-            yield registry.refresh_silently (new QuietSink ());   // what can't refresh uses what it has
+            bool complete = yield registry.refresh_silently (new QuietSink ());   // what can't refresh uses what it has
             var updates = yield registry.list_updates ();
             Snapshot.save (updates);
-            Snapshot.mark_background_check ();
             var model = new UpdateModel (updates, registry.update_groups ());
+            foreach (var n in s.notes_for (model, registry)) yield n.fetch_notes ();   // each keeps its own
+            Snapshot.mark_background_check (complete);   // last, as an open app reloads now
             if (model.count () == 0) return 0;
             var keys = keys (model);
             stdout.printf ("%s\n%s\n%s\n%s\n", signature (keys), summary (model), body (model), string.joinv ("\n", keys));

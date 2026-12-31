@@ -184,6 +184,7 @@ async void run () {
         check (origin_remote, "the app's repository was added as a remote, for updates");
         var again = yield be.open_file (File.new_for_path (Path.build_filename (home, "hello.flatpak")));
         check (again.state == PackageState.INSTALLED, "opening it again shows it installed");
+        yield other_builds (be, home);
 
         // Two rebuilds of the same version, one after the other: each is an update of its own.
         string[] builds = {};
@@ -202,6 +203,8 @@ async void run () {
             yield be.execute (yield be.plan ({ new PackageAction (ActionKind.UPGRADE, up.pkg_ref) }), steps);
             check (string.joinv (", ", steps.steps) == "DOWNLOADING 1/1, INSTALLING 1/1" && !steps.backwards,
                    "rebuild %d: %s".printf (i, string.joinv (", ", steps.steps)));
+            var log = string.joinv (" | ", steps.logged);
+            check (/^Downloading app.org.test.Hello.\S+ \| Installed app.org.test.Hello.\S+$/.match (log), "logged once each: " + log);
             yield be.load ();
             check ((yield be.list_updates ()).length == 0, "rebuild %d installed".printf (i));
         }
@@ -229,6 +232,9 @@ async void run () {
                 new_there |= p.appstream_id == "org.test.Hello2";
             }
             check (new_there && !old_there, "the new one is installed, the old one gone: " + string.joinv (" | ", steps.logged));
+            var log = string.joinv (" | ", steps.logged);
+            check ("Installed app/org.test.Hello2/" in log && "Removed app/org.test.Hello/" in log
+                   && !("Installed app/org.test.Hello/" in log) && !("Downloading app/org.test.Hello/" in log), "logged as what it was: " + log);
             check (!steps.backwards && steps.steps.length == 2, "in two steps: " + string.joinv (", ", steps.steps));
             // Flatpak itself moves the data at the new app's first start, for the ids noted here.
             var deploy = Path.build_filename (home, ".local", "share", "flatpak", "app", "org.test.Hello2", "current", "active", "deploy");
@@ -240,6 +246,7 @@ async void run () {
             check (FileUtils.test (Path.build_filename (data, "save"), FileTest.EXISTS), "which is still there");
             check ((yield be.list_updates ()).length == 0, "nothing left to update");
         }
+        yield leftover_data (be, home);
 
         // The same app in both installations. Changing the system one needs root, or a password.
         if (Posix.getuid () == 0) {
@@ -261,10 +268,102 @@ async void run () {
             check (all.length == 2 && string.joinv (", ", steps.steps) == "DOWNLOADING 2/2, INSTALLING 2/2" && !steps.backwards,
                    "system and user update, one round of steps: " + string.joinv (", ", steps.steps));
             check ((yield be.list_updates ()).length == 0, "both installed: " + string.joinv (" | ", steps.logged));
+            int down = 0, inst = 0;
+            foreach (var l in steps.logged) { if (l.has_prefix ("Downloading ")) down++; if (l.has_prefix ("Installed ")) inst++; }
+            check (down == 2 && inst == 2 && steps.logged.length == 4, "the same lines for system and user");
         }
     } catch (Error e) {
         check (false, "threw: " + e.message);
     }
+}
+
+async Package? installed_hello (Fp.FlatpakBackend be) throws Error {
+    foreach (var p in yield be.list_installed ()) if (p.appstream_id == "org.test.Hello") return p;
+    return null;
+}
+
+/* Newer and older files of an installed app, as projects without a remote of their own publish them. */
+async void other_builds (Fp.FlatpakBackend be, string home) throws Error {
+    var sink = new NullSink ();
+    var old_file = File.new_for_path (Path.build_filename (home, "hello.flatpak"));
+    var new_file = File.new_for_path (Path.build_filename (home, "newer.flatpak"));
+    Thread.usleep (1100000);   // commits are dated to the second
+    rebuild (home, 7);
+    shell ("cd %s && flatpak build-bundle hello-repo newer.flatpak org.test.Hello stable".printf (Shell.quote (home)));
+    int apps = (yield be.list_installed ()).length;
+
+    be.install_files_to = Scope.SYSTEM;   // it still goes where the app is
+    var p = yield be.open_file (new_file);
+    be.install_files_to = Scope.USER;
+    check (p.state == PackageState.AVAILABLE && p.file_build == FileBuild.NEWER, "a newer file of an installed app offers an update: " + p.file_build.to_string ());
+    check (p.pkg_ref.id.has_prefix ("user:file:"), "in the installation the app is in: " + p.pkg_ref.id);
+    check (p.installed_version == "stable" && p.available_version == "0.4.0",   // the test app doesn't say its version
+           "both versions: %s -> %s".printf (p.installed_version, p.available_version));
+    var plan = yield be.plan ({ new PackageAction (ActionKind.INSTALL, p.pkg_ref) });
+    check (plan.to_upgrade.length == 1 && plan.to_install.length == 0 && own_texts (plan) == 0, "planned as an update, adding no remote");
+    yield be.execute (plan, sink);
+    yield be.load ();
+    check ((yield be.list_installed ()).length == apps, "it replaced the app");
+    check ((yield be.open_file (new_file)).state != PackageState.AVAILABLE, "now the newer file is what is installed");
+
+    p = yield be.open_file (old_file);
+    check (p.file_build == FileBuild.OLDER, "the first file is now the older one");
+    plan = yield be.plan ({ new PackageAction (ActionKind.INSTALL, p.pkg_ref) });
+    check (own_text (plan, "older"), "with a warning");
+    yield be.execute (plan, sink);
+    yield be.load ();
+    check ((yield be.open_file (old_file)).state != PackageState.AVAILABLE && (yield installed_hello (be)) != null, "and can be put back");
+}
+
+string ids_of (TaskEstimate e) {
+    string[] ids = {};
+    foreach (var i in e.choices) ids += i.id;
+    return string.joinv (" ", ids);
+}
+
+/* org.test.Hello2 is installed and hasn't taken over org.test.Hello's data yet. */
+async void leftover_data (Fp.FlatpakBackend be, string home) throws Error {
+    ChoiceTask? task = null;
+    foreach (var t in be.get_maintenance_tasks ()) if (t.id == "flatpak.leftover-data") task = (ChoiceTask) t;
+    var apps = Path.build_filename (home, ".var", "app");
+    check (ids_of (yield task.estimate ()) == "", "old data a renamed app still has to take over is no leftover");
+    shell ("""cd %s
+        mkdir -p org.gimp.GIMP/config com.gone.App/data com.spotify.Client org.test.Hello2/data not-an-app
+        head -c 300000 /dev/urandom > org.gimp.GIMP/config/big
+        echo mine > org.test.Hello2/data/save; echo x > a.file.here
+        ln -s org.test.Hello2 org.renamed.App""".printf (Shell.quote (apps)));
+    var est = yield task.estimate ();
+    check (ids_of (est) == "com.gone.App org.gimp.GIMP com.spotify.Client",
+           "folders without an app, no links, files or other folders: " + ids_of (est));
+    if (est.choices.length != 3) return;
+    var gimp = est.choices[1];
+    check (gimp.title == "GNU Image Manipulation Program" && gimp.icon_path != null && est.choices[0].title == "com.gone.App",
+           "name and icon from a remote, the id without one");
+    check (gimp.size >= 300000 && gimp.size < 600000 && est.reclaimable_bytes >= gimp.size, "size");
+    check (est.user_data, "not counted as space to free");
+
+    yield task.run (new NullSink ());
+    check (ids_of (yield task.estimate ()) == ids_of (est), "nothing selected, nothing removed");
+
+    // Even if asked for what it never offered.
+    task.choose ({ "org.gimp.GIMP", "org.test.Hello2", "org.renamed.App", "../../repo", "gone.already" });
+    yield task.run (new NullSink ());
+    check (ids_of (yield task.estimate ()) == "com.gone.App com.spotify.Client", "only the selected leftover is gone");
+    check (FileUtils.test (Path.build_filename (apps, "org.test.Hello2", "data", "save"), FileTest.EXISTS)
+           && FileUtils.test (Path.build_filename (apps, "org.renamed.App"), FileTest.IS_SYMLINK)
+           && FileUtils.test (Path.build_filename (home, "repo", "config"), FileTest.EXISTS),
+           "an installed app's data, a link and a path outside are never touched");
+    check (FileUtils.test (Path.build_filename (home, ".local", "share", "Trash", "files", "org.gimp.GIMP", "config", "big"), FileTest.EXISTS),
+           "it's in the Trash, complete");
+    yield task.run (new NullSink ());
+    check (ids_of (yield task.estimate ()) == "com.gone.App com.spotify.Client", "a second run doesn't repeat the choice");
+
+    // libflatpak doesn't list an app whose deploy file is gone.
+    var deploy = Path.build_filename (home, ".local", "share", "flatpak", "app", "org.test.Hello2", "current", "active", "deploy");
+    FileUtils.rename (deploy, deploy + ".away");
+    var damaged = ids_of (yield task.estimate ());
+    FileUtils.rename (deploy + ".away", deploy);
+    check (!("org.test.Hello2" in damaged) && "com.gone.App" in damaged, "a damaged app's data is no leftover: " + damaged);
 }
 
 bool own_text (Plan p, string needle) {
@@ -328,13 +427,27 @@ bool pretends_to_be_root () {
     return Posix.getuid () == 0 && !("\nUid:\t0\t" in status);
 }
 
-int main () {
+/* With a second system installation on a drive that isn't connected: its apps' data would look left over. */
+async void drive_away () {
+    var folder = Path.build_filename (Environment.get_home_dir (), ".var", "app", "com.on.TheDrive");
+    DirUtils.create_with_parents (folder, 0755);
+    var task = new Fp.LeftoverDataTask (new Fp.FlatpakBackend ());
+    try {
+        check (false, "an installation that is away isn't an empty one: " + ids_of (yield task.estimate ()));
+    } catch (Error e) {
+        check ("/dev/null/drive" in e.message, "says what is missing: " + e.message);
+    }
+    DirUtils.remove (folder);
+}
+
+int main (string[] args) {
     if (pretends_to_be_root ()) {
         print ("skipped: Flatpak doesn't work under fakeroot\n");
         return 77;   // meson: skipped
     }
     var loop = new MainLoop ();
-    run.begin (() => loop.quit ());
+    if (args.length > 1 && args[1] == "drive-away") drive_away.begin (() => loop.quit ());
+    else run.begin (() => loop.quit ());
     loop.run ();
     print (failures == 0 ? "\nOK\n" : "\nFAILURES: %d\n".printf (failures));
     return failures == 0 ? 0 : 1;

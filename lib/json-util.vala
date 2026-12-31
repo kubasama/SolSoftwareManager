@@ -1,4 +1,4 @@
-/* Lenient reads from JSON replies (snapd, fwupdmgr, the eopkg helper). */
+/* Lenient reads from JSON replies (snapd, fwupdmgr, the eopkg helper, the forum). */
 namespace SolSM.JsonUtil {
 
     /* A string member, or a number as text. `fallback` if missing, null or another type. */
@@ -45,6 +45,13 @@ namespace SolSM.JsonUtil {
     public bool has (Json.Object? o, string member, string value) {
         foreach (var s in strings (o, member)) if (s == value) return true;
         return false;
+    }
+
+    /* An object member, or null if missing or another type. */
+    public Json.Object? object (Json.Object? o, string member) {
+        if (o == null || !o.has_member (member)) return null;
+        var n = o.get_member (member);
+        return n.get_node_type () == Json.NodeType.OBJECT ? n.get_object () : null;
     }
 
     /* The objects of an array member, empty if missing. */

@@ -5,6 +5,7 @@ flatpak_enabled = flatpak_lib.found()
 if flatpak_enabled
   libflatpak_backend = static_library('flatpak-backend',
     'flatpak-backend.vala',
+    'leftover-data.vala',
     'stage-progress.vala',
     'register.vala',
     compat_vapis,
@@ -24,15 +25,17 @@ endif
 
 if flatpak_enabled and find_program('ostree', required: false).found()
   fp_fixture = meson.current_build_dir() / 'tests' / 'home'
-  test('flatpak', executable('test-flatpak', 'tests/test-flatpak.vala',
-      dependencies: [flatpak_dep, meson.get_compiler('vala').find_library('posix')],
-      vala_args: ['--vapidir=' + meson.current_source_dir()]),
-    is_parallel: false,
-    timeout: 90,
-    env: ['HOME=' + fp_fixture, 'XDG_DATA_HOME=' + fp_fixture / '.local/share',
-          'FLATPAK_USER_DIR=' + fp_fixture / '.local/share/flatpak',
-          'FLATPAK_SYSTEM_DIR=' + fp_fixture / 'system'],
-    depends: custom_target('flatpak-fixture', output: 'flatpak-fixture.stamp', capture: true,
-      build_always_stale: true,
-      command: [files('tests/setup-fixture.sh'), fp_fixture]))
+  fp_test = executable('test-flatpak', 'tests/test-flatpak.vala',
+    dependencies: [flatpak_dep, meson.get_compiler('vala').find_library('posix')],
+    vala_args: ['--vapidir=' + meson.current_source_dir()])
+  fp_env = ['HOME=' + fp_fixture, 'XDG_DATA_HOME=' + fp_fixture / '.local/share',
+            'FLATPAK_USER_DIR=' + fp_fixture / '.local/share/flatpak',
+            'FLATPAK_SYSTEM_DIR=' + fp_fixture / 'system']
+  fp_ready = custom_target('flatpak-fixture', output: 'flatpak-fixture.stamp', capture: true,
+    build_always_stale: true,
+    command: [files('tests/setup-fixture.sh'), fp_fixture])
+  test('flatpak', fp_test, is_parallel: false, timeout: 90, env: fp_env, depends: fp_ready)
+  # libflatpak reads its configuration once, so this needs a process of its own.
+  test('flatpak-drive-away', fp_test, args: ['drive-away'], is_parallel: false, depends: fp_ready,
+    env: fp_env + ['FLATPAK_CONFIG_DIR=' + meson.current_source_dir() / 'tests' / 'config'])
 endif

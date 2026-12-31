@@ -559,8 +559,9 @@ def strip_ansi(msg):
 
 
 def log(level, msg):
-    """One event per eopkg message, on one line. Lists come in columns, padded for a terminal."""
-    text = " ".join(strip_ansi(msg).split())
+    """One event per eopkg message. Lists come in columns, padded for a terminal."""
+    lines = (" ".join(line.split()) for line in strip_ansi(msg).split("\n"))
+    text = "\n".join(line for line in lines if line)
     if text:
         emit(ev="log", level=level, msg=text)
 

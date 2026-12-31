@@ -442,6 +442,10 @@ namespace SolSM.App {
         private Gtk.ProgressBar bar;
         private Gtk.Label item;
         private uint pulse = 0;
+        private int total = 0;
+
+        /* For the smoke test. */
+        public string count_text { get { return count.label; } }
 
         public StepRow (Phase phase, string? label, int section) {
             Object (orientation: Gtk.Orientation.VERTICAL, spacing: 2, phase: phase, section: section);
@@ -494,7 +498,11 @@ namespace SolSM.App {
             more.reveal_child = s == StepState.CURRENT;
             if (s != StepState.CURRENT) stop ();
             if (s == StepState.CURRENT && bar.fraction == 0) set_fraction (-1);
-            if (s == StepState.DONE) item.label = " ";
+            if (s == StepState.DONE) {
+                item.label = " ";
+                // The last count may never have come, as when a download ends between two looks at snapd.
+                if (total > 0) set_counts (total, total);
+            }
         }
 
         public void set_fraction (double f) {
@@ -507,6 +515,7 @@ namespace SolSM.App {
         }
 
         public void set_counts (int done, int total) {
+            this.total = total;
             if (total > 0) count.label = "%d / %d".printf (done, total);
             else if (done > 0) count.label = "%d".printf (done);
             else count.label = "";

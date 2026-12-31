@@ -837,8 +837,8 @@ namespace SolSM.App {
         }
 
         /* An empty version cell, for rows that are filled in and reused. */
-        public VersionCell version_cell () {
-            var cell = new VersionCell (12);   // a date fits
+        public VersionCell version_cell (int chars) {
+            var cell = new VersionCell (chars);
             join (version, c_version, cell);
             Responsive.hide_when_narrow (cell);
             return cell;
@@ -867,7 +867,8 @@ namespace SolSM.App {
         private Gtk.Box badge_wrap;
         private Gtk.Widget button_cell;
 
-        protected PackageRow (RowColumns cols) {
+        /* version_chars: the width of the version column. A date fits in 12. */
+        protected PackageRow (RowColumns cols, int version_chars = 12) {
             this.cols = cols;
             activatable = true;
             var box = Util.row_box (8);
@@ -885,7 +886,7 @@ namespace SolSM.App {
             badge_wrap = cols.badge_box ();
             badges = RowColumns.inner (badge_wrap);
             box.add (badge_wrap);
-            version = cols.version_cell ();
+            version = cols.version_cell (version_chars);
             box.add (version);
             button_cell = cols.sized_button (button);
             box.add (button_cell);

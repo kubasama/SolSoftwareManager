@@ -9,6 +9,8 @@ namespace SolSM.App.Backends {
         reg.register (Mock.flatpak_demo ());
         reg.register (Mock.snap_demo ());
         reg.register (Mock.firmware_demo ());
+        var asked = Environment.get_variable ("SOL_SM_MOCK_NOTES_LOG");
+        if (asked != null) reg.register_notes (new Mock.LoggingNotes (asked));
 #else
         register_backends (reg, Environment.get_variable ("SOL_SM_ROOT"));
 #endif

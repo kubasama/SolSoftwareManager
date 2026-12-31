@@ -80,6 +80,8 @@ namespace SolSM.App {
             settings.apply_catalogs (registry);
             settings.apply_backends (registry);
             settings.catalogs_changed.connect (() => settings.apply_catalogs (registry));
+            settings.apply_development (registry);
+            settings.notify["show-development"].connect (() => settings.apply_development (registry));
 
             Images.clean_up_later ();
 

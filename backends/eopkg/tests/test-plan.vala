@@ -49,6 +49,12 @@ PackageAction act (ActionKind k, string n) {
     return new PackageAction (k, new PackageRef ("eopkg", n));
 }
 
+string steps_of (Eopkg.EopkgBackend be, Plan p) {
+    string[] r = {};
+    foreach (var st in be.plan_steps (p)) r += st.phase.to_string ().replace ("SOL_SM_PHASE_", "");
+    return string.joinv (",", r);
+}
+
 async void run_tests (string root, string helper, string fake) {
     var be = new Eopkg.EopkgBackend (root);
     be.add_origin_provider (new ThirdParty.Recipes (Path.build_filename (root, "3rd-party")));
@@ -61,6 +67,7 @@ async void run_tests (string root, string helper, string fake) {
         check (names (p.to_upgrade) == "filler-pkg-2,firefox",
                "upgrade firefox pulls filler-pkg-2 (releaseFrom=2): " + names (p.to_upgrade));
         check (names (p.to_remove) == "oldlib", "and the removal of the retired package: " + names (p.to_remove));
+        check (steps_of (be, p) == "DOWNLOADING,REMOVING,INSTALLING,CONFIGURING", "retired packages go after downloading: " + steps_of (be, p));
         check (p.unneeded.length == 0, "no leftovers offered with an update, whose new packages may need them: " + names (p.unneeded));
         check (names (p.to_install) == "base-extra,oldlib-ng", "its new name and the missing base package: " + names (p.to_install));
         check (p.download_size == 96639202 + 1000 + 500, ("download size %" + uint64.FORMAT).printf (p.download_size));
@@ -74,6 +81,7 @@ async void run_tests (string root, string helper, string fake) {
         p = yield be.plan ({ act (ActionKind.REMOVE, "libchain") });
         check (names (p.to_remove) == "appchain,libchain", "remove libchain takes appchain: " + names (p.to_remove));
         check (p.disk_delta < 0, "disk shrinks");
+        check (steps_of (be, p) == "REMOVING,CONFIGURING", "removing: " + steps_of (be, p));
 
         p = yield be.plan ({ act (ActionKind.UPGRADE, "linux-current") });
         check (p.needs_reboot, "kernel upgrade needs reboot");

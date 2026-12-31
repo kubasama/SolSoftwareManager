@@ -29,6 +29,22 @@ namespace SolSM {
         public uint64   reclaimable_bytes { get; set; default = 0; }
         public string[] items             { get; set; default = {}; }
         public string   summary           { get; set; default = ""; } // "1.8 GB in 412 cached packages"
+        /* Files of the user's own, so not counted as space that can be freed. */
+        public bool     user_data         { get; set; default = false; }
+        /* What a ChoiceTask offers. */
+        public GenericArray<TaskItem> choices { get; set; default = new GenericArray<TaskItem> (); }
+    }
+
+    /* One thing a ChoiceTask can remove. */
+    public class TaskItem : Object {
+        public string  id        { get; construct; }
+        public string  title     { get; set; }
+        public string? folder    { get; construct; }   // can be opened to look at it
+        public uint64  size      { get; set; default = 0; }
+        public string? icon_path { get; set; default = null; }
+        public TaskItem (string id, string title, string? folder = null) {
+            Object (id: id, title: title, folder: folder);
+        }
     }
 
     public interface MaintenanceTask : Object {
@@ -49,6 +65,17 @@ namespace SolSM {
 
         /* What the last run found, or null. */
         public virtual string? outcome () { return null; }
+    }
+
+    /*
+     * A task where the user picks what goes, with nothing picked beforehand.
+     * The app lists estimate ().choices and calls choose () before run (),
+     * which touches nothing else.
+     */
+    public interface ChoiceTask : MaintenanceTask {
+        public abstract string choice_note   { get; }  // under the description
+        public abstract string choice_action { get; }  // "Move to Trash"
+        public abstract void choose (string[] ids);
     }
 
     public interface MaintenanceProvider : Object {

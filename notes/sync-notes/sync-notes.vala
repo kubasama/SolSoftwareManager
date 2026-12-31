@@ -2,7 +2,8 @@
  * The weekly sync notes, shown while Solus has updates. They come from the
  * Solus blog's sync notes feed (getsol.us/syncnotes), with a link to the
  * forum thread of the same week; if the blog can't be reached, from the
- * forum post itself (Flarum's JSON API). Replies are cached for a few hours.
+ * forum post itself (Flarum's JSON API). Replies are cached for a few hours,
+ * and the last good one is used while neither can be reached.
  */
 namespace SolSM {
 
@@ -21,9 +22,13 @@ namespace SolSM {
         public NotesTiming timing () { return NotesTiming.WITH_SYSTEM_UPDATES; }
 
         public async Notes? fetch_notes (Cancellable? cancellable = null) {
-            var n = yield SyncNotes.fetch (cancellable);
-            if (n == null || !n.is_current (new DateTime.now_utc ())) return null;
-            return n;
+            return current (yield SyncNotes.fetch (cancellable));
+        }
+
+        public Notes? saved_notes () { return current (SyncNotes.saved ()); }
+
+        private static Notes? current (SyncNotes? n) {
+            return n != null && n.is_current (new DateTime.now_utc ()) ? n : null;
         }
     }
 
@@ -31,14 +36,17 @@ namespace SolSM {
         public const string SITE = "https://getsol.us";
         public const string FEED = SITE + "/syncnotes/index.xml";
         public const string FORUM = "https://discuss.getsol.us";
-        public const string API = FORUM + "/api/discussions?include=firstPost&page%5Blimit%5D=25";
+        public const string API = FORUM + "/api/discussions?include=firstPost,tags&page%5Blimit%5D=25";
+        /* The forum's tag for sync posts. */
+        private const string TAG = "sync-updates";
 
         /* The post itself, on the blog or the forum. */
         public string url = "";
         public DateTime? created = null;
         public bool sticky = false;
+        public bool tagged = false;
 
-        /* Every pattern used on post HTML, compiled once. */
+        /* Every pattern used on posts, compiled once. */
         private static Regex? space_re = null;      // runs of white space
         private static Regex? break_re = null;      // tags that end a line
         private static Regex? li_re = null;
@@ -48,9 +56,12 @@ namespace SolSM {
         private static Regex? element_re = null;    // a tag or a comment, for markup_of
         private static Regex? entity_re = null;
         private static Regex? href_re = null;
+        private static Regex? details_re = null;    // the start or end of a part that can be folded
+        private static Regex? summary_re = null;    // its title
+        private static Regex? week_re = null;       // "Week 50, 2026", in a title
 
         internal static void compile_patterns () {
-            if (space_re != null) return;
+            if (week_re != null) return;   // the last one
             try {
                 space_re = new Regex ("\\s+", RegexCompileFlags.OPTIMIZE);
                 break_re = new Regex ("<(br|/p|/li|/h[1-6])\\s*/?>", RegexCompileFlags.CASELESS | RegexCompileFlags.OPTIMIZE);
@@ -62,6 +73,10 @@ namespace SolSM {
                                         RegexCompileFlags.DOTALL | RegexCompileFlags.OPTIMIZE);
                 entity_re = new Regex ("&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);", RegexCompileFlags.OPTIMIZE);
                 href_re = new Regex ("\\bhref\\s*=\\s*(\"([^\"]*)\"|'([^']*)')", RegexCompileFlags.CASELESS | RegexCompileFlags.OPTIMIZE);
+                details_re = new Regex ("<(/?)details\\b[^>]*>", RegexCompileFlags.CASELESS | RegexCompileFlags.OPTIMIZE);
+                summary_re = new Regex ("<summary\\b[^>]*>(.*?)</summary\\s*>",
+                                        RegexCompileFlags.CASELESS | RegexCompileFlags.DOTALL | RegexCompileFlags.OPTIMIZE);
+                week_re = new Regex ("\\bweek\\s*(\\d{1,2})\\b.*\\b(20\\d\\d)\\b", RegexCompileFlags.CASELESS | RegexCompileFlags.OPTIMIZE);
             } catch (RegexError e) {
                 error ("sync notes patterns: %s", e.message);   // fixed patterns, a bug if they don't compile
             }
@@ -79,122 +94,191 @@ namespace SolSM {
             return week_of (t, out w, out y);
         }
 
-        /* The newest sync post in a forum discussions reply, pinned ones first. */
+        /* The newest sync post in a forum discussions reply. */
         public static SyncNotes? parse (string json) {
+            return with_forum_link (newest (forum_posts (json)));
+        }
+
+        private static SyncNotes? with_forum_link (SyncNotes? post) {
+            if (post != null) post.links.add (new NotesLink (_("Read on the Solus forum"), post.url));
+            return post;
+        }
+
+        /* Anyone can name a thread after a week, but not pin it or, usually, give it the sync tag. */
+        private bool from_the_team { get { return tagged || sticky; } }
+
+        /* The team's threads go first. A pin alone doesn't make one newer, as an old one can stay pinned. */
+        private static SyncNotes? newest (GenericArray<SyncNotes> posts) {
             SyncNotes? best = null;
-            foreach (var s in forum_posts (json))
-                if (best == null || (s.sticky && !best.sticky) ||
-                    (s.sticky == best.sticky && s.created != null && best.created != null && s.created.compare (best.created) > 0))
-                    best = s;
-            if (best != null) best.links.add (new NotesLink (_("Read on the Solus forum"), best.url));
+            foreach (var p in posts) {
+                if (best == null) best = p;
+                else if (p.from_the_team != best.from_the_team) { if (p.from_the_team) best = p; }
+                else if (p.created != null && (best.created == null || p.created.compare (best.created) > 0)) best = p;
+            }
             return best;
         }
 
-        /* Every sync post in a forum discussions reply. */
-        public static GenericArray<SyncNotes> forum_posts (string json) {
+        /*
+         * Every sync post in a forum discussions reply: those with the forum's
+         * tag for them, named after a week, or with the given title. Whatever
+         * isn't as expected is skipped, as the forum's software changes too.
+         */
+        public static GenericArray<SyncNotes> forum_posts (string json, string? named = null) {
             var found = new GenericArray<SyncNotes> ();
-            var p = new Json.Parser ();
-            try { p.load_from_data (json); } catch (Error e) { return found; }
-            var root = p.get_root ();
-            if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return found;
-            var o = root.get_object ();
-            if (!o.has_member ("data")) return found;
+            Json.Object reply;
+            try { reply = JsonUtil.parse_object (json); } catch (Error e) { return found; }
 
             var posts = new HashTable<string, string> (str_hash, str_equal);
-            if (o.has_member ("included")) {
-                o.get_array_member ("included").foreach_element ((a, i, n) => {
-                    var inc = n.get_object ();
-                    if (inc.get_string_member_with_default ("type", "") != "posts") return;
-                    var at = inc.get_object_member ("attributes");
-                    posts.insert (inc.get_string_member_with_default ("id", ""),
-                                  at != null ? at.get_string_member_with_default ("contentHtml", "") : "");
-                });
+            var sync_tags = new GenericSet<string> (str_hash, str_equal);
+            foreach (var inc in JsonUtil.objects (reply, "included")) {
+                var id = JsonUtil.str (inc, "id");
+                var at = JsonUtil.object (inc, "attributes");
+                switch (JsonUtil.str (inc, "type")) {
+                case "posts": posts.insert (id, JsonUtil.str (at, "contentHtml")); break;
+                case "tags":  if (JsonUtil.str (at, "name").down ().replace (" ", "-") == TAG) sync_tags.add (id); break;
+                }
             }
 
-            o.get_array_member ("data").foreach_element ((a, i, n) => {
-                var d = n.get_object ();
-                var at = d.get_object_member ("attributes");
-                if (at == null) return;
-                var title = at.get_string_member_with_default ("title", "");
-                if (!is_sync_title (title)) return;
+            foreach (var d in JsonUtil.objects (reply, "data")) {
+                var at = JsonUtil.object (d, "attributes");
+                var id = JsonUtil.str (d, "id");
+                var title = JsonUtil.str (at, "title");
+                if (id == "" || title == "") continue;
+                bool tagged = has_tag (d, sync_tags);
+                if (!tagged && !is_sync_title (title) && (named == null || !same_title (title, named))) continue;
                 var s = new SyncNotes ();
+                s.tagged = tagged;
                 s.title = collapse_space (title.strip ());
-                s.excerpt = excerpt_of (at.get_string_member_with_default ("firstPostExcerpt", ""));
-                var slug = at.get_string_member_with_default ("slug", "");
-                var id = d.get_string_member_with_default ("id", "");
-                string thread = id;   // step by step: nested ?: with temporary strings is unsafe in Vala
-                if (slug.has_prefix (id)) thread = slug;
-                else if (slug != "") thread = id + "-" + slug;
-                s.url = "%s/d/%s".printf (FORUM, thread);
-                s.sticky = at.has_member ("isSticky") && !at.get_null_member ("isSticky") && at.get_boolean_member ("isSticky");
-                var created = at.get_string_member_with_default ("createdAt", "");
+                s.excerpt = excerpt_of (JsonUtil.str (at, "firstPostExcerpt"));
+                s.url = "%s/d/%s".printf (FORUM, thread_path (id, JsonUtil.str (at, "slug")));
+                s.sticky = JsonUtil.boolean (at, "isSticky");
+                var created = JsonUtil.str (at, "createdAt");
                 if (created != "") s.created = new DateTime.from_iso8601 (created, null);
-                if (d.has_member ("relationships")) {
-                    var rel = d.get_object_member ("relationships");
-                    if (rel.has_member ("firstPost")) {
-                        var fp = rel.get_object_member ("firstPost").get_object_member ("data");
-                        var html = fp != null ? posts.lookup (fp.get_string_member_with_default ("id", "")) : null;
-                        if (html != null && html != "") {
-                            s.excerpt = excerpt_of (html);
-                            s.full_text = text_of (html);
-                            s.markup = markup_of (html);
-                            s.excerpt_markup = markup_of (html, EXCERPT_CHARS);
-                        }
-                    }
+                var first = JsonUtil.object (JsonUtil.object (JsonUtil.object (d, "relationships"), "firstPost"), "data");
+                var html = posts.lookup (JsonUtil.str (first, "id"));
+                if (html != null && html != "") {
+                    s.excerpt = excerpt_of (html);
+                    s.full_text = text_of (html);
+                    s.markup = markup_of (html);
+                    s.parts = parts_of (html);
+                    s.excerpt_markup = markup_of (html, EXCERPT_CHARS);
                 }
                 found.add (s);
-            });
+            }
             return found;
+        }
+
+        /* "13168-week-48-2026". The slug usually starts with the id already. */
+        private static string thread_path (string id, string slug) {
+            if (slug == "") return id;
+            if (slug == id || slug.has_prefix (id + "-")) return slug;
+            return id + "-" + slug;
         }
 
         /* The newest post in the blog's sync notes feed (RSS 2.0, the whole post as HTML). */
         public static SyncNotes? parse_feed (string xml) {
             var r = new FeedReader ();
             try { r.parse_data (xml); } catch (Error e) {
-                if (r.title == null || r.html == null) return null;   // a broken end after the first item is fine
+                // Stopped after the first item, or broken: what was read decides.
             }
             string? title = r.title, link = r.link, date = r.date, html = r.html;
             if (title == null || link == null || html == null) return null;
             var s = new SyncNotes ();
             s.title = collapse_space (decode (title));
-            s.url = link;
+            s.url = absolute_url (link, SITE);
+            if (s.url == "") s.url = SITE;
             s.created = date != null ? rfc822 (date) : null;
             s.excerpt = excerpt_of (html);
             s.full_text = text_of (html);
             s.markup = markup_of (html, 0, SITE);
+            s.parts = parts_of (html, SITE);
             s.excerpt_markup = markup_of (html, EXCERPT_CHARS, SITE);
             return s;
         }
 
         /*
          * The notes from a blog feed reply and a forum reply, either may be
-         * null: the blog post with links to it and to the forum thread of the
-         * same week, or the forum post if there is no blog post.
+         * null: the blog post with links to it and to its forum thread, or
+         * the forum post if there is no blog post or it's still the last one.
          */
         public static SyncNotes? from_replies (string? feed, string? forum) {
             var blog = feed != null ? parse_feed (feed) : null;
             if (blog == null) return forum != null ? parse (forum) : null;
+            var threads = forum != null ? forum_posts (forum, blog.title) : new GenericArray<SyncNotes> ();
+            var next = next_sync (blog, threads);
+            if (next != null) return with_forum_link (next);
             blog.links.add (new NotesLink (_("Read on the Solus blog"), blog.url));
-            string thread = FORUM;
-            int week = 0, year = 0;
-            if (forum != null && week_of (blog.title, out week, out year)) {
-                foreach (var f in forum_posts (forum)) {
-                    int w, y;
-                    if (week_of (f.title, out w, out y) && w == week && y == year) { thread = f.url; break; }
+            var thread = thread_of (blog, threads);
+            blog.links.add (new NotesLink (_("Discuss on the forum"), thread != null ? thread.url : FORUM));
+            return blog;
+        }
+
+        /*
+         * The team's thread about a sync after the blog post's, or null. It has to
+         * be pinned or named after a week, so a question that got the tag isn't it.
+         */
+        private static SyncNotes? next_sync (SyncNotes blog, GenericArray<SyncNotes> threads) {
+            if (blog.created == null) return null;
+            var later = new GenericArray<SyncNotes> ();
+            foreach (var t in threads)
+                if (t.from_the_team && (t.sticky || is_sync_title (t.title)) && t.created != null
+                    && t.created.difference (blog.created) >= THREAD_DAYS * TimeSpan.DAY) later.add (t);
+            return newest (later);
+        }
+
+        private const int THREAD_DAYS = 3;
+
+        /*
+         * The forum thread of a blog post, or null. Titles can differ a
+         * little ("Week 48, 2026" and "Week 48, 2026 Updates") or have no week
+         * ("Last Update of 2026"): the same week, else the same title, else the
+         * one with the sync tag from the same days. Tagged threads go first,
+         * as anyone can write a title. Of several alike, the nearest in time.
+         */
+        private static SyncNotes? thread_of (SyncNotes blog, GenericArray<SyncNotes> threads) {
+            int week, year;
+            bool has_week = week_of (blog.title, out week, out year);
+            SyncNotes? best = null;
+            int best_rank = 0;
+            TimeSpan best_gap = 0;
+            foreach (var t in threads) {
+                int w, y, rank = 0;
+                bool other_week = false;
+                if (week_of (t.title, out w, out y) && has_week) {
+                    if (w == week && y == year) rank = 3;
+                    else other_week = true;
+                }
+                TimeSpan gap = t.created != null && blog.created != null ? t.created.difference (blog.created).abs () : int64.MAX;
+                if (rank == 0 && !other_week) {
+                    if (same_title (t.title, blog.title)) rank = 2;
+                    else if (t.tagged && gap < THREAD_DAYS * TimeSpan.DAY) rank = 1;
+                }
+                if (rank > 0 && t.tagged) rank += 3;
+                if (rank > best_rank || (rank > 0 && rank == best_rank && gap < best_gap)) {
+                    best = t;
+                    best_rank = rank;
+                    best_gap = gap;
                 }
             }
-            blog.links.add (new NotesLink (_("Discuss on the forum"), thread));
-            return blog;
+            return best;
+        }
+
+        private static bool has_tag (Json.Object discussion, GenericSet<string> ids) {
+            var tags = JsonUtil.object (JsonUtil.object (discussion, "relationships"), "tags");
+            foreach (var t in JsonUtil.objects (tags, "data")) if (ids.contains (JsonUtil.str (t, "id"))) return true;
+            return false;
+        }
+
+        private static bool same_title (string a, string b) {
+            return collapse_space (a).strip ().casefold () == collapse_space (b).strip ().casefold ();
         }
 
         /* The week and year in "Week 50, 2026 Updates". */
         public static bool week_of (string title, out int week, out int year) {
             week = year = 0;
+            compile_patterns ();
             MatchInfo m;
-            try {
-                if (!new Regex ("\\bweek\\s*(\\d{1,2})\\b.*\\b(20\\d\\d)\\b", RegexCompileFlags.CASELESS).match (title, 0, out m))
-                    return false;
-            } catch (RegexError e) { return false; }
+            if (!week_re.match (title, 0, out m)) return false;
             week = int.parse (m.fetch (1));
             year = int.parse (m.fetch (2));
             return true;
@@ -206,8 +290,9 @@ namespace SolSM {
             var t = s.contains (",") ? s.substring (s.index_of (",") + 1).strip () : s.strip ();
             var f = t.split (" ");
             if (f.length < 4) return null;
-            int mon = MONTHS.index_of (f[1]) / 3 + 1;
-            if (mon < 1 || f[1].length != 3) return null;
+            int at = f[1].length == 3 ? MONTHS.index_of (f[1]) : -1;
+            if (at < 0 || at % 3 != 0) return null;
+            int mon = at / 3 + 1;
             var zone = f.length > 4 ? f[4] : "+0000";
             if (zone == "GMT" || zone == "UT" || zone == "Z") zone = "+0000";
             if (zone.length == 5) zone = zone.substring (0, 3) + ":" + zone.substring (3);
@@ -239,9 +324,7 @@ namespace SolSM {
                 t = inline_space_re.replace (t, -1, 0, " ");
                 t = blank_lines_re.replace (t, -1, 0, "\n");
             } catch (RegexError e) { }
-            t = t.replace ("&amp;", "&").replace ("&lt;", "<").replace ("&gt;", ">").replace ("&quot;", "\"")
-                 .replace ("&#39;", "'").replace ("&nbsp;", " ").strip ();
-            return t;
+            return decode (t).strip ();
         }
 
         const int EXCERPT_CHARS = 300;
@@ -250,8 +333,8 @@ namespace SolSM {
          * Post HTML as Pango markup. Headings are bold, lists get bullets or
          * numbers, links stay links. Other tags are dropped and only their
          * text is kept. With a limit, stops after about that many characters.
+         * base_url is the site the post is on, for links like "/d/123".
          */
-        /* base: the site the post is on, for links like "/d/123". */
         public static string markup_of (string html, int limit = 0, string base_url = FORUM) {
             compile_patterns ();
             var w = new MarkupWriter (limit, base_url);
@@ -277,6 +360,51 @@ namespace SolSM {
             }
             if (pos < src.length && !w.done) w.text (decode (src.substring (pos)));
             return w.finish ();
+        }
+
+        /*
+         * Post HTML in pieces, where HTML's own <details> says what is folded, as
+         * the package lists on the blog are. Empty if nothing is. One inside
+         * another is unfolded, and so is one without a <summary>.
+         */
+        public static GenericArray<NotesPart> parts_of (string html, string base_url = FORUM) {
+            compile_patterns ();
+            var r = new GenericArray<NotesPart> ();
+            MatchInfo m;
+            int depth = 0, from = 0;   // from: where the current piece starts
+            bool folded = false;
+            details_re.match (html, 0, out m);
+            while (m.matches ()) {
+                int start, end;
+                m.fetch_pos (0, out start, out end);
+                bool closes = m.fetch (1) == "/";
+                if (!closes && depth++ == 0) {
+                    add_part (r, html.substring (from, start - from), false, base_url);
+                    from = end;
+                } else if (closes && depth > 0 && --depth == 0) {
+                    folded |= add_part (r, html.substring (from, start - from), true, base_url);
+                    from = end;
+                }
+                try { m.next (); } catch (RegexError e) { break; }
+            }
+            folded |= add_part (r, html.substring (from), depth > 0, base_url);
+            return folded ? r : new GenericArray<NotesPart> ();
+        }
+
+        /* True if it's a part to fold. */
+        private static bool add_part (GenericArray<NotesPart> parts, string html, bool details, string base_url) {
+            string title = "", body = html;
+            MatchInfo m;
+            bool named = summary_re.match (html, 0, out m);
+            if (details && named) {
+                int start, end;
+                m.fetch_pos (0, out start, out end);
+                title = collapse_space (text_of (m.fetch (1)));
+                body = html.substring (0, start) + html.substring (end);
+            }
+            var markup = markup_of (body, 0, base_url);
+            if (markup != "") parts.add (new NotesPart (title, markup));
+            return markup != "" && title != "";
         }
 
         /* Decodes HTML entities, named and numeric. */
@@ -340,6 +468,13 @@ namespace SolSM {
             return c.validate () ? c : 0;
         }
 
+        /* A link on a page of site as a whole web address, "" for anything else ("javascript:", "#part"). */
+        internal static string absolute_url (string link, string site) {
+            if (link.has_prefix ("https://") || link.has_prefix ("http://")) return link;
+            if (link.has_prefix ("//")) return "https:" + link;
+            return link.has_prefix ("/") ? site + link : "";
+        }
+
         /* The href of a tag's attributes, decoded, or "". */
         internal static string href_of (string attrs) {
             compile_patterns ();
@@ -352,8 +487,11 @@ namespace SolSM {
 
         /* Syncs are weekly; a post this old no longer belongs to the pending updates. */
         public const int CURRENT_DAYS = 10;
-        /* How long a fetched reply is reused before asking again. */
-        public const int CACHE_HOURS = 3;
+        /* How long a fetched reply is reused before asking again, */
+        private const int CACHE_HOURS = 3;
+        /* and how long once the next post is due, so new updates don't get the last week's notes for hours. */
+        private const int DUE_DAYS = 5;
+        private const int CACHE_MINUTES_DUE = 15;
         private const int64 MAX_SIZE = 5 * 1024 * 1024;
 
         /* Recent enough to belong to the pending updates. Syncs are weekly. */
@@ -362,52 +500,88 @@ namespace SolSM {
             return now.difference (created) < CURRENT_DAYS * TimeSpan.DAY;
         }
 
-        /* Fetching, with GIO or curl, cached in ~/.cache/sol-sm */
+        /* Fetching. The replies are cached in ~/.cache/sol-sm */
+
+        private static Web.CachedText? blog_reply = null;
+        private static Web.CachedText? forum_reply = null;
+
+        private static void prepare () {
+            if (blog_reply != null) return;
+            blog_reply = new Web.CachedText (FEED, "sync-notes.xml", "application/rss+xml", MAX_SIZE, (t) => parse_feed (t) != null);
+            forum_reply = new Web.CachedText (API, "sync-notes.json", "application/vnd.api+json", MAX_SIZE, is_forum_reply);
+        }
+
+        /* Tests and the mock app use saved replies, and nothing else. */
+        private static bool fixed (out SyncNotes? notes) {
+            var forum = Environment.get_variable ("SOL_SM_SYNC_NOTES_FILE");
+            var feed = Environment.get_variable ("SOL_SM_SYNC_FEED_FILE");
+            notes = from_replies (read_file (feed), read_file (forum));
+            return forum != null || feed != null;
+        }
+
+        /* The notes from the kept replies, however old, or null. */
+        public static SyncNotes? saved () {
+            SyncNotes? notes;
+            if (fixed (out notes)) return notes;
+            prepare ();
+            return from_replies (blog_reply.saved (), forum_reply.saved ());
+        }
 
         public static async SyncNotes? fetch (Cancellable? c = null) {
-            // Tests and the mock app use saved replies, and nothing else.
-            var fixed_forum = Environment.get_variable ("SOL_SM_SYNC_NOTES_FILE");
-            var fixed_feed = Environment.get_variable ("SOL_SM_SYNC_FEED_FILE");
-            if (fixed_forum != null || fixed_feed != null)
-                return from_replies (read_file (fixed_feed), read_file (fixed_forum));
-            var feed = yield get_cached (FEED, "sync-notes.xml", "application/rss+xml", c);
-            var forum = yield get_cached (API, "sync-notes.json", "application/vnd.api+json", c);
+            SyncNotes? notes;
+            if (fixed (out notes)) return notes;
+            prepare ();
+            var last = blog_reply.saved ();
+            var max_age = reuse_for (last != null ? parse_feed (last) : null, new DateTime.now_utc ());
+
+            // Both at once, so one that doesn't answer doesn't hold back the other.
+            string? forum = null;
+            bool forum_done = false, waiting = false;
+            forum_reply.fetch.begin (max_age, c, (o, res) => {
+                forum = forum_reply.fetch.end (res);
+                forum_done = true;
+                if (waiting) fetch.callback ();
+            });
+            var feed = yield blog_reply.fetch (max_age, c);
+            if (!forum_done) {
+                waiting = true;
+                yield;
+            }
             return from_replies (feed, forum);
+        }
+
+        /* How long replies are reused when this is the last known post. */
+        public static TimeSpan reuse_for (SyncNotes? last, DateTime now) {
+            bool due = last != null && last.created != null && now.difference (last.created) >= DUE_DAYS * TimeSpan.DAY;
+            return due ? CACHE_MINUTES_DUE * TimeSpan.MINUTE : CACHE_HOURS * TimeSpan.HOUR;
+        }
+
+        /* A list of discussions, with or without a sync post, and not an error. */
+        public static bool is_forum_reply (string text) {
+            try {
+                var o = JsonUtil.parse_object (text);
+                return o.has_member ("data") && o.get_member ("data").get_node_type () == Json.NodeType.ARRAY;
+            } catch (Error e) { return false; }
         }
 
         private static string? read_file (string? path) {
             if (path == null) return null;
             try { string data; FileUtils.get_contents (path, out data); return data; } catch (Error e) { return null; }
         }
-
-        /* url's body, from the cache if it's younger than CACHE_HOURS. null if it can't be had. */
-        private static async string? get_cached (string url, string cache_name, string accept, Cancellable? c) {
-            var cache = Path.build_filename (Environment.get_user_cache_dir (), "sol-sm", cache_name);
-            try {
-                var info = File.new_for_path (cache).query_info (FileAttribute.TIME_MODIFIED, FileQueryInfoFlags.NONE);
-                if (new DateTime.now_utc ().difference (info.get_modification_date_time ()) < CACHE_HOURS * TimeSpan.HOUR)
-                    return read_file (cache);
-            } catch (Error e) { }
-
-            DirUtils.create_with_parents (Path.get_dirname (cache), 0755);
-            return (yield Web.download (url, cache, MAX_SIZE, c, accept)) ? read_file (cache) : null;
-        }
     }
 
-    /* The first <item> of an RSS 2.0 feed. */
+    /* The first <item> of an RSS 2.0 feed. The rest, every post of the year, isn't read. */
     internal class FeedReader : XmlReader {
         public string? title = null;
         public string? link = null;
         public string? date = null;
         public string? html = null;
-        private int items = 0;
 
-        protected override void start (string el, string[] names, string[] values) {
-            if (el == "item") items++;
-        }
+        protected override void start (string el, string[] names, string[] values) {}
 
-        protected override void end (string el) {
-            if (items != 1 || parent () != "item") return;
+        protected override void end (string el) throws MarkupError {
+            if (el == "item") throw new MarkupError.PARSE ("the first item is read");   // the way to stop GMarkup
+            if (parent () != "item") return;
             switch (el) {
             case "title": title = text (); break;
             case "link": link = text (); break;
@@ -520,8 +694,8 @@ namespace SolSM {
             case "script": case "style": case "svg": skip++; return;
             case "br": brk (1); return;
             case "hr": brk (2); return;
-            case "p": case "div": brk (in_list () ? 1 : 2); return;
-            case "h1": case "h2": case "h3": case "h4": case "h5": case "h6":
+            case "p": case "div": case "details": brk (in_list () ? 1 : 2); return;
+            case "h1": case "h2": case "h3": case "h4": case "h5": case "h6": case "summary":
                 tight = false;
                 brk (2);
                 push (tag, tag == "h1" ? "<big><b>" : "<b>", tag == "h1" ? "</b></big>" : "</b>");
@@ -550,9 +724,8 @@ namespace SolSM {
             case "s": case "del": case "strike": push (tag, "<s>", "</s>"); return;
             case "u": case "ins": push (tag, "<u>", "</u>"); return;
             case "a":
-                var href = SyncNotes.href_of (attrs);
-                if (href.has_prefix ("/")) href = base_url + href;
-                if (href.has_prefix ("https://") || href.has_prefix ("http://"))
+                var href = SyncNotes.absolute_url (SyncNotes.href_of (attrs), base_url);
+                if (href != "")
                     push (tag, "<a href=\"%s\">".printf (Markup.escape_text (href)), "</a>");
                 else push (tag, "", "");
                 return;
@@ -564,8 +737,8 @@ namespace SolSM {
             switch (tag) {
             case "script": case "style": case "svg": if (skip > 0) skip--; return;
             case "a": space = false; break;
-            case "p": case "div": case "blockquote": brk (in_list () ? 1 : 2); break;
-            case "h1": case "h2": case "h3": case "h4": case "h5": case "h6": brk (1); tight = true; break;
+            case "p": case "div": case "details": case "blockquote": brk (in_list () ? 1 : 2); break;
+            case "h1": case "h2": case "h3": case "h4": case "h5": case "h6": case "summary": brk (1); tight = true; break;
             case "ul": case "ol":
                 if (lists.length > 0) lists = lists[0:lists.length - 1];
                 brk (in_list () ? 1 : 2);
@@ -589,7 +762,5 @@ namespace SolSM {
             stack.remove_range (0, stack.length);
             return sb.str.strip ();
         }
-
-
     }
 }

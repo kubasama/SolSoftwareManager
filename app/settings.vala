@@ -29,6 +29,14 @@ namespace SolSM.App {
 
         public bool notes_enabled (string id) { return !notes_off.contains (id); }
 
+        /* The providers that are switched on and whose notes belong to these updates, in the order they registered. */
+        public GenericArray<NotesProvider> notes_for (UpdateModel updates, BackendRegistry registry) {
+            var r = new GenericArray<NotesProvider> ();
+            foreach (var n in registry.notes_providers ())
+                if (notes_enabled (n.id) && updates.wants_notes (n, registry)) r.add (n);
+            return r;
+        }
+
         public void set_notes_enabled (string id, bool on) {
             if (on == notes_enabled (id)) return;
             if (on) notes_off.remove (id); else notes_off.add (id);
@@ -41,11 +49,14 @@ namespace SolSM.App {
         public int check_every_hours { get; set; default = 6; }
         /* Notify when the background check finds new updates. */
         public bool notify_updates { get; set; default = true; }
-        /* Unix time of the last successful check. */
+        /* Unix time of the app's last successful check. Snapshot has the background one. */
         public int64 last_check { get; set; default = 0; }
 
         /* Local builds (packages from no repository) in Browse and Installed. */
         public bool show_local_builds { get; set; default = true; }
+
+        /* Development packages (-devel) in Browse without typing their name. */
+        public bool show_development { get; set; default = false; }
 
         /* Disabled backends, by id. */
         private GenericSet<string> disabled = new GenericSet<string> (str_hash, str_equal);
@@ -83,6 +94,11 @@ namespace SolSM.App {
         public void apply_catalogs (BackendRegistry registry) {
             foreach (var b in registry.get_backends (true))
                 foreach (var c in b.optional_catalogs ()) b.set_catalog_enabled (c.id, catalog_enabled (c.id));
+        }
+
+        public void apply_development (BackendRegistry registry) {
+            foreach (var b in registry.get_backends (true))
+                if (b is DevelopmentPackages) ((DevelopmentPackages) b).list_development = show_development;
         }
 
         /* Badge colors chosen in Preferences, by SourceOption key, as "#rrggbb"; "" for the theme's gray. */
@@ -140,6 +156,7 @@ namespace SolSM.App {
             // Up to 0.2.0 the sync notes had a switch of their own.
             if (!get_bool (kf, "updates", "sync-notes", true)) notes_off.add ("sync-notes");
             show_local_builds = get_bool (kf, "sources", "show-local", show_local_builds);
+            show_development = get_bool (kf, "browse", "show-development", show_development);
             notify.connect (() => save ());
         }
 
@@ -168,6 +185,7 @@ namespace SolSM.App {
             foreach (var c in disabled.get_values ()) off += c;
             kf.set_string_list ("sources", "disabled", off);
             kf.set_boolean ("sources", "show-local", show_local_builds);
+            kf.set_boolean ("browse", "show-development", show_development);
             string[] quiet = {};
             foreach (var n in notes_off.get_values ()) quiet += n;
             kf.set_string_list ("notes", "disabled", quiet);

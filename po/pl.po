@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sol-sm\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 02:39+0100\n"
+"POT-Creation-Date: 2026-12-29 02:38+0100\n"
 "PO-Revision-Date: 2026-12-05 00:00+0100\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
@@ -11,8 +11,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
-"|| n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
 #: app/browse-page.vala:20
 msgid "Find software"
@@ -30,7 +29,7 @@ msgstr "Nic nie znaleziono"
 msgid "Try another word."
 msgstr "Spróbuj innego słowa."
 
-#: app/browse-page.vala:73
+#: app/browse-page.vala:74
 #, c-format
 msgid "%d result"
 msgid_plural "%d results"
@@ -38,30 +37,51 @@ msgstr[0] "%d wynik"
 msgstr[1] "%d wyniki"
 msgstr[2] "%d wyników"
 
-#: app/browse-page.vala:115 app/format.vala:33 app/history-view.vala:260
+#: app/browse-page.vala:116 app/format.vala:33 app/history-view.vala:260
 #: app/operations.vala:16
 msgid "Install"
 msgstr "Zainstaluj"
 
-#: app/browse-page.vala:115 app/details-view.vala:187 app/dialogs.vala:335
+#: app/browse-page.vala:116 app/details-view.vala:181 app/dialogs.vala:335
 #: app/operations.vala:17
 msgid "Remove"
 msgstr "Usuń"
 
-#: app/browse-page.vala:124 app/details-view.vala:164 app/window.vala:809
+#: app/browse-page.vala:125 app/details-view.vala:164 app/window.vala:860
 #, c-format
 msgid "Blocked by pending %s updates"
 msgstr "Zablokowane przez oczekujące aktualizacje: %s"
 
-#: app/browse-page.vala:125
+#: app/browse-page.vala:126
 #, c-format
 msgid "Install from %s"
 msgstr "Zainstaluj z %s"
 
-#: app/browse-page.vala:127
+#: app/browse-page.vala:128
 #, c-format
 msgid "Remove the %s version"
 msgstr "Usuń wersję z %s"
+
+#: app/choice-dialog.vala:16 app/dialogs.vala:267 app/dialogs.vala:396
+#: app/plan-dialog.vala:23 app/progress-view.vala:102 app/util.vala:310
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: app/choice-dialog.vala:35 app/updates-page.vala:93
+msgid "Select all"
+msgstr "Zaznacz wszystko"
+
+#: app/choice-dialog.vala:99 app/choice-dialog.vala:100
+msgid "Open folder"
+msgstr "Otwórz folder"
+
+#: app/choice-dialog.vala:128
+#, c-format
+msgid "%d selected, %s"
+msgid_plural "%d selected, %s"
+msgstr[0] "Zaznaczono %d, %s"
+msgstr[1] "Zaznaczono %d, %s"
+msgstr[2] "Zaznaczono %d, %s"
 
 #: app/details-view.vala:69
 msgid "Version"
@@ -75,7 +95,7 @@ msgstr "Rozmiar po instalacji"
 msgid "Download size"
 msgstr "Rozmiar pobierania"
 
-#: app/details-view.vala:73 lib/sources.vala:60
+#: app/details-view.vala:73 lib/sources.vala:71
 msgid "Source"
 msgstr "Źródło"
 
@@ -112,37 +132,37 @@ msgstr "Ta aplikacja jest dostępna z więcej niż jednego źródła"
 msgid "Installing now would apply only part of the pending updates."
 msgstr "Instalacja teraz zastosowałaby tylko część oczekujących aktualizacji."
 
-#: app/details-view.vala:171
-msgid "Open"
-msgstr "Otwórz"
-
 #: app/details-view.vala:172
-#, c-format
-msgid "Open %s"
-msgstr "Otwórz %s"
-
-#: app/details-view.vala:178
 #, c-format
 msgid "Updates with the rest of %s"
 msgstr "Aktualizowane razem z resztą %s"
 
-#: app/details-view.vala:179
+#: app/details-view.vala:173
 #, c-format
 msgid "%s packages can only be updated together, from the Updates page."
 msgstr "Pakiety %s można aktualizować tylko razem, na stronie Aktualizacje."
 
-#: app/details-view.vala:181 app/firmware-page.vala:101 app/format.vala:30
-#: app/history-view.vala:259 app/operations.vala:18 app/updates-page.vala:84
-#: app/updates-page.vala:261
+#: app/details-view.vala:175 app/firmware-page.vala:90 app/format.vala:30
+#: app/history-view.vala:259 app/operations.vala:18 app/updates-page.vala:85
+#: app/updates-page.vala:289
 msgid "Update"
 msgstr "Zaktualizuj"
 
-#: app/details-view.vala:295
+#: app/details-view.vala:208
+msgid "Open"
+msgstr "Otwórz"
+
+#: app/details-view.vala:209
+#, c-format
+msgid "Open %s"
+msgstr "Otwórz %s"
+
+#: app/details-view.vala:306
 msgid "Couldn't load the screenshot"
 msgstr "Nie udało się wczytać zrzutu ekranu"
 
-#: app/dialogs.vala:25 app/dialogs.vala:496 app/window.vala:115
-#: lib/sources.vala:57
+#: app/dialogs.vala:25 app/dialogs.vala:497 app/window.vala:115
+#: lib/sources.vala:68
 msgid "Sources"
 msgstr "Źródła"
 
@@ -197,11 +217,6 @@ msgstr "Ostatnie odświeżenie: %s"
 #: app/dialogs.vala:261
 msgid "%b %-d, %Y %H:%M"
 msgstr "%-d %b %Y %H:%M"
-
-#: app/dialogs.vala:267 app/dialogs.vala:396 app/plan-dialog.vala:23
-#: app/progress-view.vala:102 app/util.vala:310
-msgid "Cancel"
-msgstr "Anuluj"
 
 #: app/dialogs.vala:268
 msgid "Save"
@@ -291,90 +306,102 @@ msgstr "Dodawanie %s"
 msgid "Preferences"
 msgstr "Preferencje"
 
-#: app/dialogs.vala:480 app/window.vala:157
+#: app/dialogs.vala:481 app/window.vala:157
 msgid "Updates"
 msgstr "Aktualizacje"
 
-#: app/dialogs.vala:481
+#: app/dialogs.vala:482
 msgid "Check for updates on start"
 msgstr "Sprawdzaj aktualizacje przy uruchomieniu"
 
-#: app/dialogs.vala:481
+#: app/dialogs.vala:482
 msgid "Checks for updates when the app opens."
 msgstr "Sprawdza aktualizacje po otwarciu aplikacji."
 
-#: app/dialogs.vala:483
+#: app/dialogs.vala:484
 msgid "Notify about updates"
 msgstr "Powiadamiaj o aktualizacjach"
 
-#: app/dialogs.vala:483
+#: app/dialogs.vala:484
 msgid "Shows a notification when new updates are found."
 msgstr "Wyświetla powiadomienie, gdy pojawią się nowe aktualizacje."
 
-#: app/dialogs.vala:499
+#: app/dialogs.vala:500
 msgid "Install uses the first source in this order that has the app."
 msgstr "Instalacja używa pierwszego źródła z tej listy, które ma aplikację."
 
-#: app/dialogs.vala:506
+#: app/dialogs.vala:507
 msgid "Reset colors"
 msgstr "Przywróć kolory"
 
-#: app/dialogs.vala:507
+#: app/dialogs.vala:508
 msgid "Use the default badge colors"
 msgstr "Użyj domyślnych kolorów etykiet"
 
-#: app/dialogs.vala:520 app/window.vala:166
+#: app/dialogs.vala:523 app/window.vala:160
+msgid "Browse"
+msgstr "Przeglądaj"
+
+#: app/dialogs.vala:524
+msgid "Show development packages"
+msgstr "Pokazuj pakiety deweloperskie"
+
+#: app/dialogs.vala:525
+msgid "Shows packages for building software in search results."
+msgstr "Pokazuje w wynikach wyszukiwania pakiety do budowania oprogramowania."
+
+#: app/dialogs.vala:530 app/window.vala:166
 #: backends/firmware/fwupd-backend.vala:18
 msgid "Firmware"
 msgstr "Firmware"
 
-#: app/dialogs.vala:524
+#: app/dialogs.vala:534
 msgid "Firmware updates"
 msgstr "Aktualizacje firmware"
 
-#: app/dialogs.vala:536
+#: app/dialogs.vala:593
 msgid "Opening files"
 msgstr "Otwieranie plików"
 
-#: app/dialogs.vala:551
+#: app/dialogs.vala:604
 #, c-format
 msgid "Open %s files"
 msgstr "Otwieraj pliki %s"
 
-#: app/dialogs.vala:552
+#: app/dialogs.vala:605
 #, c-format
 msgid "Associates %s files with this app."
 msgstr "Wiąże pliki %s z tą aplikacją."
 
-#: app/dialogs.vala:644
+#: app/dialogs.vala:697
 msgid "Every hour"
 msgstr "Co godzinę"
 
-#: app/dialogs.vala:644
+#: app/dialogs.vala:697
 msgid "Every 3 hours"
 msgstr "Co 3 godziny"
 
-#: app/dialogs.vala:644
+#: app/dialogs.vala:697
 msgid "Every 6 hours"
 msgstr "Co 6 godzin"
 
-#: app/dialogs.vala:644
+#: app/dialogs.vala:697
 msgid "Every 12 hours"
 msgstr "Co 12 godzin"
 
-#: app/dialogs.vala:645
+#: app/dialogs.vala:698
 msgid "Once a day"
 msgstr "Raz dziennie"
 
-#: app/dialogs.vala:645
+#: app/dialogs.vala:698
 msgid "Once a week"
 msgstr "Raz w tygodniu"
 
-#: app/dialogs.vala:645
+#: app/dialogs.vala:698
 msgid "Never"
 msgstr "Nigdy"
 
-#: app/dialogs.vala:650
+#: app/dialogs.vala:703
 #, c-format
 msgid "Every %d hour"
 msgid_plural "Every %d hours"
@@ -382,36 +409,36 @@ msgstr[0] "Co %d godzinę"
 msgstr[1] "Co %d godziny"
 msgstr[2] "Co %d godzin"
 
-#: app/dialogs.vala:658
+#: app/dialogs.vala:711
 msgid "Check in the background"
 msgstr "Sprawdzaj w tle"
 
-#: app/dialogs.vala:658
+#: app/dialogs.vala:711
 msgid "Checks for updates in the background at the specified interval."
 msgstr "Sprawdza aktualizacje w tle w określonych odstępach czasu."
 
-#: app/dialogs.vala:689
+#: app/dialogs.vala:742
 msgid "Can't be switched off"
 msgstr "Nie można wyłączyć"
 
-#: app/dialogs.vala:757
+#: app/dialogs.vala:810
 #, c-format
 msgid "%s badge color"
 msgstr "Kolor etykiety %s"
 
-#: app/dialogs.vala:833 app/window.vala:119
+#: app/dialogs.vala:886 app/window.vala:119
 msgid "About Software Manager"
 msgstr "O programie Menedżer oprogramowania"
 
-#: app/dialogs.vala:849
+#: app/dialogs.vala:902
 msgid "Install, update and manage software."
 msgstr "Instaluj, aktualizuj i zarządzaj oprogramowaniem."
 
-#: app/dialogs.vala:858
+#: app/dialogs.vala:911
 msgid "This program comes with absolutely no warranty."
 msgstr "Ten program jest dostarczany bez żadnej gwarancji."
 
-#: app/dialogs.vala:864
+#: app/dialogs.vala:917
 msgid "GNU General Public License, version 2 or later"
 msgstr "Licencja GNU GPL w wersji 2 lub późniejszej"
 
@@ -501,11 +528,11 @@ msgid "The longer list of changes was not confirmed, so none of it was done."
 msgstr ""
 "Dłuższa lista zmian nie została potwierdzona, więc żadnej nie wykonano."
 
-#: app/firmware-page.vala:65
+#: app/firmware-page.vala:68
 msgid "No devices that can get firmware updates."
 msgstr "Brak urządzeń, które mogą otrzymywać aktualizacje firmware."
 
-#: app/firmware-page.vala:66
+#: app/firmware-page.vala:69
 #, c-format
 msgid "%d device"
 msgid_plural "%d devices"
@@ -513,7 +540,7 @@ msgstr[0] "%d urządzenie"
 msgstr[1] "%d urządzenia"
 msgstr[2] "%d urządzeń"
 
-#: app/firmware-page.vala:67 app/updates-page.vala:400
+#: app/firmware-page.vala:70 app/updates-page.vala:476
 #, c-format
 msgid "%d update"
 msgid_plural "%d updates"
@@ -521,13 +548,13 @@ msgstr[0] "%d aktualizacja"
 msgstr[1] "%d aktualizacje"
 msgstr[2] "%d aktualizacji"
 
-#: app/firmware-page.vala:104
+#: app/firmware-page.vala:89 app/updates-page.vala:504
+msgid "restart"
+msgstr "restart"
+
+#: app/firmware-page.vala:89
 msgid "Applied on the next restart"
 msgstr "Zostanie zastosowana po ponownym uruchomieniu"
-
-#: app/firmware-page.vala:111
-msgid "Up to date"
-msgstr "Aktualne"
 
 #: app/format.vala:31
 msgid "Reinstall"
@@ -613,7 +640,7 @@ msgstr "Sprawdź i napraw"
 msgid "Information"
 msgstr "Informacje"
 
-#: app/format.vala:105
+#: app/format.vala:105 app/updates-page.vala:298 app/updates-page.vala:308
 msgid "just now"
 msgstr "przed chwilą"
 
@@ -781,8 +808,8 @@ msgstr ""
 #: app/format.vala:176
 #, c-format
 msgid ""
-"%s uses classic confinement: it has full access to the system, like a normal "
-"package."
+"%s uses classic confinement: it has full access to the system, like a normal"
+" package."
 msgstr ""
 "%s używa klasycznego ograniczenia: ma pełny dostęp do systemu, jak zwykły "
 "pakiet."
@@ -821,8 +848,8 @@ msgid ""
 "The package manager needs more than was shown before: %s. Nothing was "
 "changed yet."
 msgstr ""
-"Menedżer pakietów potrzebuje więcej, niż pokazano wcześniej: %s. Nic jeszcze "
-"nie zmieniono."
+"Menedżer pakietów potrzebuje więcej, niż pokazano wcześniej: %s. Nic jeszcze"
+" nie zmieniono."
 
 #: app/format.vala:195
 msgid "Part of the base system."
@@ -1064,11 +1091,11 @@ msgstr "Historia"
 msgid "Nothing to clean up here."
 msgstr "Nie ma tu nic do wyczyszczenia."
 
-#: app/maintenance-page.vala:148
+#: app/maintenance-page.vala:149
 msgid "Checking…"
 msgstr "Sprawdzanie…"
 
-#: app/maintenance-page.vala:187
+#: app/maintenance-page.vala:188 app/window.vala:886
 #, c-format
 msgid "Couldn't check: %s"
 msgstr "Nie udało się sprawdzić: %s"
@@ -1111,34 +1138,34 @@ msgstr "Usunięto"
 msgid "Updates installed"
 msgstr "Aktualizacje zainstalowane"
 
-#: app/operations.vala:113 backends/eopkg/eopkg-backend.vala:653
+#: app/operations.vala:113 backends/eopkg/eopkg-backend.vala:665
 msgid "Nothing to do"
 msgstr "Nic do zrobienia"
 
-#: app/operations.vala:226
+#: app/operations.vala:246
 msgid "Restart the computer to finish."
 msgstr "Uruchom ponownie komputer, aby zakończyć."
 
-#: app/operations.vala:265
+#: app/operations.vala:285
 #, c-format
 msgid "Freed about %s."
 msgstr "Zwolniono około %s."
 
-#: app/operations.vala:266 app/progress-view.vala:83 app/progress-view.vala:370
-#: backends/eopkg/maintenance-tasks.vala:188
-#: backends/flatpak/flatpak-backend.vala:1116
+#: app/operations.vala:286 app/progress-view.vala:83
+#: app/progress-view.vala:394 backends/eopkg/maintenance-tasks.vala:188
+#: backends/flatpak/flatpak-backend.vala:1205
 msgid "Done"
 msgstr "Gotowe"
 
-#: app/operations.vala:291
+#: app/operations.vala:311
 msgid "Rolling back"
 msgstr "Wycofywanie"
 
-#: app/operations.vala:295
+#: app/operations.vala:315
 msgid "Rolled back"
 msgstr "Wycofano"
 
-#: app/operations.vala:295
+#: app/operations.vala:315
 msgid "Restart the computer if system packages changed."
 msgstr "Uruchom ponownie komputer, jeśli zmieniły się pakiety systemowe."
 
@@ -1217,24 +1244,24 @@ msgstr "zależność"
 msgid "Starting…"
 msgstr "Uruchamianie…"
 
-#: app/progress-view.vala:333
+#: app/progress-view.vala:357
 #, c-format
 msgid "Step %d of %u"
 msgstr "Krok %d z %u"
 
-#: app/progress-view.vala:370
+#: app/progress-view.vala:394
 msgid "Close"
 msgstr "Zamknij"
 
-#: app/progress-view.vala:383
+#: app/progress-view.vala:407
 msgid "Try Again"
 msgstr "Spróbuj ponownie"
 
-#: app/progress-view.vala:384
+#: app/progress-view.vala:408
 msgid "Open Maintenance"
 msgstr "Otwórz Konserwację"
 
-#: app/progress-view.vala:385 app/window.vala:813
+#: app/progress-view.vala:409 app/window.vala:864
 msgid "Go to Updates"
 msgstr "Przejdź do Aktualizacji"
 
@@ -1267,36 +1294,33 @@ msgstr "Inne"
 msgid "Check Again"
 msgstr "Sprawdź ponownie"
 
-#: app/updates-page.vala:88
+#: app/updates-page.vala:89
 msgid "Select none"
 msgstr "Odznacz wszystko"
 
-#: app/updates-page.vala:92
-msgid "Select all"
-msgstr "Zaznacz wszystko"
-
-#: app/updates-page.vala:143 app/window.vala:70
+#: app/updates-page.vala:144 app/window.vala:70
 msgid "Checking for updates…"
 msgstr "Sprawdzanie aktualizacji…"
 
-#: app/updates-page.vala:150
+#: app/updates-page.vala:151
 msgid "Everything is up to date"
 msgstr "Wszystko jest aktualne"
 
-#: app/updates-page.vala:152
+#: app/updates-page.vala:160 app/updates-page.vala:298
+#: app/updates-page.vala:308
 #, c-format
 msgid "Last checked %s."
 msgstr "Ostatnio sprawdzono: %s."
 
-#: app/updates-page.vala:153
+#: app/updates-page.vala:161
 msgid "Not checked online yet."
 msgstr "Jeszcze nie sprawdzono online."
 
-#: app/updates-page.vala:252
+#: app/updates-page.vala:280
 msgid "Nothing selected"
 msgstr "Nic nie zaznaczono"
 
-#: app/updates-page.vala:256
+#: app/updates-page.vala:284
 #, c-format
 msgid "%d selected"
 msgid_plural "%d selected"
@@ -1304,33 +1328,33 @@ msgstr[0] "%d zaznaczony"
 msgstr[1] "%d zaznaczone"
 msgstr[2] "%d zaznaczonych"
 
-#: app/updates-page.vala:257 app/updates-page.vala:402
+#: app/updates-page.vala:285 app/updates-page.vala:478
 msgid "restart needed"
 msgstr "wymaga restartu"
 
-#: app/updates-page.vala:261
+#: app/updates-page.vala:289
 msgid "Update All"
 msgstr "Zaktualizuj wszystko"
 
-#: app/updates-page.vala:293
+#: app/updates-page.vala:369
 msgid "Show or hide"
 msgstr "Pokaż lub ukryj"
 
-#: app/updates-page.vala:298
+#: app/updates-page.vala:374
 #, c-format
 msgid "Update all %s packages"
 msgstr "Zaktualizuj wszystkie pakiety %s"
 
-#: app/updates-page.vala:298
+#: app/updates-page.vala:374
 #, c-format
 msgid "Select all in %s"
 msgstr "Zaznacz wszystko w %s"
 
-#: app/updates-page.vala:378
+#: app/updates-page.vala:454
 msgid "Show fewer"
 msgstr "Pokaż mniej"
 
-#: app/updates-page.vala:379
+#: app/updates-page.vala:455
 #, c-format
 msgid "Show all %d update"
 msgid_plural "Show all %d updates"
@@ -1338,7 +1362,7 @@ msgstr[0] "Pokaż %d aktualizację"
 msgstr[1] "Pokaż wszystkie %d aktualizacje"
 msgstr[2] "Pokaż wszystkie %d aktualizacji"
 
-#: app/updates-page.vala:401
+#: app/updates-page.vala:477
 #, c-format
 msgid "%d security"
 msgid_plural "%d security"
@@ -1346,32 +1370,28 @@ msgstr[0] "%d bezpieczeństwa"
 msgstr[1] "%d bezpieczeństwa"
 msgstr[2] "%d bezpieczeństwa"
 
-#: app/updates-page.vala:420
+#: app/updates-page.vala:496
 #, c-format
 msgid "Also updates %s"
 msgstr "Aktualizuje też %s"
 
-#: app/updates-page.vala:427
+#: app/updates-page.vala:503
 msgid "security"
 msgstr "bezpieczeństwo"
 
-#: app/updates-page.vala:428
-msgid "restart"
-msgstr "restart"
-
-#: app/updates-page.vala:437
+#: app/updates-page.vala:514
 msgid "Runtimes and extensions"
 msgstr "Środowiska uruchomieniowe i rozszerzenia"
 
-#: app/updates-page.vala:438
+#: app/updates-page.vala:515
 msgid "Updated together with the apps"
 msgstr "Aktualizowane razem z aplikacjami"
 
-#: app/updates-page.vala:524 app/updates-page.vala:528
+#: app/updates-page.vala:601 app/updates-page.vala:605
 msgid "Show more"
 msgstr "Pokaż więcej"
 
-#: app/updates-page.vala:528
+#: app/updates-page.vala:605
 msgid "Show less"
 msgstr "Pokaż mniej"
 
@@ -1422,10 +1442,6 @@ msgstr "Menu"
 msgid "Back (Alt+Left)"
 msgstr "Wstecz (Alt+Lewo)"
 
-#: app/window.vala:160
-msgid "Browse"
-msgstr "Przeglądaj"
-
 #: app/window.vala:169
 msgid "Maintenance"
 msgstr "Konserwacja"
@@ -1439,8 +1455,8 @@ msgid ""
 "Software Manager was updated. The new version is used after it is started "
 "again."
 msgstr ""
-"Menedżer oprogramowania został zaktualizowany. Nowa wersja będzie używana po "
-"ponownym uruchomieniu aplikacji."
+"Menedżer oprogramowania został zaktualizowany. Nowa wersja będzie używana po"
+" ponownym uruchomieniu aplikacji."
 
 #: app/window.vala:291
 msgid "Start Again"
@@ -1467,23 +1483,24 @@ msgstr "Wczytywanie: %s…"
 #: app/window.vala:607
 #, c-format
 msgid ""
-"Another package manager (%s) is running. Changes will wait until it finishes."
+"Another package manager (%s) is running. Changes will wait until it "
+"finishes."
 msgstr "Działa inny menedżer pakietów (%s). Zmiany poczekają, aż skończy."
 
-#: app/window.vala:706
+#: app/window.vala:757
 msgid "Check canceled"
 msgstr "Sprawdzanie anulowane"
 
-#: app/window.vala:709
+#: app/window.vala:760
 #, c-format
 msgid "Couldn't check for updates: %s"
 msgstr "Nie udało się sprawdzić aktualizacji: %s"
 
-#: app/window.vala:756
+#: app/window.vala:807
 msgid "Software is being changed"
 msgstr "Trwa zmiana oprogramowania"
 
-#: app/window.vala:810
+#: app/window.vala:861
 #, c-format
 msgid ""
 "%d %s update is waiting. Installing now could leave the system partly "
@@ -1501,45 +1518,46 @@ msgstr[2] ""
 "Oczekuje %d aktualizacji %s. Instalacja teraz może pozostawić system "
 "częściowo zaktualizowany."
 
-#: app/window.vala:819
+#: app/window.vala:872
 #, c-format
 msgid "This frees about %s."
 msgstr "Zwolni to około %s."
 
-#: app/window.vala:821
+#: app/window.vala:874
 msgid "Will be removed:"
 msgstr "Zostanie usunięte:"
 
-#: app/window.vala:830
+#: app/window.vala:901
 #, c-format
 msgid "%s: removed"
 msgstr "%s: usunięty"
 
-#: app/window.vala:831
+#: app/window.vala:902
 #, c-format
 msgid "%s: back to %s"
 msgstr "%s: powrót do %s"
 
-#: app/window.vala:832
+#: app/window.vala:903
 msgid "This undoes that change and everything after it."
 msgstr "To cofnie tę zmianę i wszystkie późniejsze."
 
-#: app/window.vala:836
+#: app/window.vala:907
 #, c-format
 msgid "The %d older package is in the package cache."
 msgid_plural "All %d older packages are in the package cache."
 msgstr[0] "Starszy pakiet jest w pamięci podręcznej pakietów."
 msgstr[1] "Wszystkie %d starsze pakiety są w pamięci podręcznej pakietów."
-msgstr[2] "Wszystkie %d starszych pakietów jest w pamięci podręcznej pakietów."
+msgstr[2] ""
+"Wszystkie %d starszych pakietów jest w pamięci podręcznej pakietów."
 
-#: app/window.vala:838
+#: app/window.vala:909
 #, c-format
 msgid ""
 "%d of %d older package is in the package cache. The rest are downloaded if "
 "still available."
 msgid_plural ""
-"%d of %d older packages are in the package cache. The rest are downloaded if "
-"still available."
+"%d of %d older packages are in the package cache. The rest are downloaded if"
+" still available."
 msgstr[0] ""
 "%d z %d starszego pakietu jest w pamięci podręcznej pakietów. Reszta "
 "zostanie pobrana, jeśli jest jeszcze dostępna."
@@ -1550,133 +1568,133 @@ msgstr[2] ""
 "%d z %d starszych pakietów jest w pamięci podręcznej pakietów. Reszta "
 "zostanie pobrana, jeśli jest jeszcze dostępna."
 
-#: app/window.vala:841
+#: app/window.vala:912
 #, c-format
 msgid "Roll back to before %s?"
 msgstr "Przywrócić stan sprzed %s?"
 
-#: app/window.vala:842
+#: app/window.vala:913
 msgid "Roll Back"
 msgstr "Wycofaj"
 
-#: app/window.vala:961
+#: app/window.vala:1032
 #, c-format
 msgid "Could not restart: %s"
 msgstr "Nie udało się uruchomić ponownie: %s"
 
-#: backends/eopkg/eopkg-backend.vala:37 backends/eopkg/eopkg-backend.vala:704
+#: backends/eopkg/eopkg-backend.vala:38 backends/eopkg/eopkg-backend.vala:716
 msgid "Solus repositories"
 msgstr "Repozytoria Solus"
 
-#: backends/eopkg/eopkg-backend.vala:44
+#: backends/eopkg/eopkg-backend.vala:46
 msgid "Solus has retired this package."
 msgstr "Solus wycofał ten pakiet."
 
-#: backends/eopkg/eopkg-backend.vala:98
+#: backends/eopkg/eopkg-backend.vala:100
 msgid ""
 "The last change to the installed packages was interrupted. Run “Check "
 "installed packages” on the Maintenance page."
 msgstr ""
-"Ostatnia zmiana zainstalowanych pakietów została przerwana. Należy uruchomić "
-"„Sprawdź zainstalowane pakiety” na stronie Konserwacja."
+"Ostatnia zmiana zainstalowanych pakietów została przerwana. Należy uruchomić"
+" „Sprawdź zainstalowane pakiety” na stronie Konserwacja."
 
-#: backends/eopkg/eopkg-backend.vala:100
+#: backends/eopkg/eopkg-backend.vala:102
 #, c-format
 msgid ""
-"Untested version of eopkg (%s). Use this app with caution, or use eopkg in a "
-"terminal."
+"Untested version of eopkg (%s). Use this app with caution, or use eopkg in a"
+" terminal."
 msgstr ""
 "Nieprzetestowana wersja eopkg (%s). Zalecana ostrożność przy używaniu tego "
 "programu albo użycie eopkg w terminalu."
 
-#: backends/eopkg/eopkg-backend.vala:103
+#: backends/eopkg/eopkg-backend.vala:105
 #, c-format
 msgid ""
 "Unknown version of eopkg (%s). This app won't change packages until it is "
 "updated. Use eopkg in a terminal."
 msgstr ""
-"Nieznana wersja eopkg (%s). Program nie będzie zmieniać pakietów, dopóki nie "
-"zostanie zaktualizowany. Należy użyć eopkg w terminalu."
+"Nieznana wersja eopkg (%s). Program nie będzie zmieniać pakietów, dopóki nie"
+" zostanie zaktualizowany. Należy użyć eopkg w terminalu."
 
-#: backends/eopkg/eopkg-backend.vala:104
+#: backends/eopkg/eopkg-backend.vala:106
 msgid ""
-"This app can't work with the installed eopkg and won't change packages until "
-"it is updated. Use eopkg in a terminal."
+"This app can't work with the installed eopkg and won't change packages until"
+" it is updated. Use eopkg in a terminal."
 msgstr ""
 "Program nie działa z zainstalowanym eopkg i nie będzie zmieniać pakietów, "
 "dopóki nie zostanie zaktualizowany. Należy użyć eopkg w terminalu."
 
-#: backends/eopkg/eopkg-backend.vala:112
+#: backends/eopkg/eopkg-backend.vala:114
 msgid "Can't be updated separately."
 msgstr "Nie można aktualizować osobno."
 
-#: backends/eopkg/eopkg-backend.vala:183
+#: backends/eopkg/eopkg-backend.vala:189
 msgid "Apps from the Solus repository."
 msgstr "Aplikacje z repozytorium Solus."
 
-#: backends/eopkg/eopkg-backend.vala:184
+#: backends/eopkg/eopkg-backend.vala:190
 msgid "Solus repository"
 msgstr "Repozytorium Solus"
 
-#: backends/eopkg/eopkg-backend.vala:187
+#: backends/eopkg/eopkg-backend.vala:193
 msgid "Local"
 msgstr "Lokalne"
 
-#: backends/eopkg/eopkg-backend.vala:188
+#: backends/eopkg/eopkg-backend.vala:194
 msgid "Apps installed locally."
 msgstr "Aplikacje zainstalowane lokalnie."
 
-#: backends/eopkg/eopkg-backend.vala:189
+#: backends/eopkg/eopkg-backend.vala:195
 msgid "Local packages"
 msgstr "Pakiety lokalne"
 
-#: backends/eopkg/eopkg-backend.vala:191
+#: backends/eopkg/eopkg-backend.vala:197
 msgid "local"
 msgstr "lokalny"
 
-#: backends/eopkg/eopkg-backend.vala:206
+#: backends/eopkg/eopkg-backend.vala:212
 msgid "Not affiliated with or endorsed by the Solus team."
 msgstr "Niepowiązany z zespołem Solus ani przez niego nie wspierany."
 
-#: backends/eopkg/eopkg-backend.vala:279
+#: backends/eopkg/eopkg-backend.vala:285
 #, c-format
 msgid "Another package manager (%s) is running."
 msgstr "Działa inny menedżer pakietów (%s)."
 
-#: backends/eopkg/eopkg-backend.vala:292
+#: backends/eopkg/eopkg-backend.vala:298
 msgid "Reading the package list"
 msgstr "Odczytywanie listy pakietów"
 
-#: backends/eopkg/eopkg-backend.vala:519 backends/eopkg/eopkg-resolver.vala:74
+#: backends/eopkg/eopkg-backend.vala:531 backends/eopkg/eopkg-resolver.vala:74
 #, c-format
 msgid "No package %s"
 msgstr "Brak pakietu %s"
 
-#: backends/eopkg/eopkg-backend.vala:603
+#: backends/eopkg/eopkg-backend.vala:615
 msgid "Only files on this computer can be installed"
 msgstr "Można instalować tylko pliki z tego komputera"
 
-#: backends/eopkg/eopkg-backend.vala:631
+#: backends/eopkg/eopkg-backend.vala:643
 #, c-format
 msgid "%s is not an eopkg package"
 msgstr "%s nie jest pakietem eopkg"
 
-#: backends/eopkg/eopkg-backend.vala:681
+#: backends/eopkg/eopkg-backend.vala:693
 #, c-format
 msgid "There is already a repository named %s"
 msgstr "Istnieje już repozytorium o nazwie %s"
 
-#: backends/eopkg/eopkg-backend.vala:706
+#: backends/eopkg/eopkg-backend.vala:718
 msgid "Solus repository (eopkg)"
 msgstr "Repozytorium Solus (eopkg)"
 
-#: backends/eopkg/eopkg-backend.vala:708
+#: backends/eopkg/eopkg-backend.vala:720
 msgid ""
 "Link to its eopkg-index.xml.xz over https, or its path on this computer."
 msgstr ""
 "Link https do pliku eopkg-index.xml.xz albo jego ścieżka na tym komputerze."
 
-#: backends/eopkg/eopkg-backend.vala:759
+#: backends/eopkg/eopkg-backend.vala:771
 msgid "Can't go back before the first recorded operation"
 msgstr "Nie można cofnąć się przed pierwszą zapisaną operację"
 
@@ -1713,7 +1731,7 @@ msgstr[1] "%s i %d więcej"
 msgstr[2] "%s i %d więcej"
 
 #: backends/eopkg/helper-client.vala:430
-#: backends/flatpak/flatpak-backend.vala:838
+#: backends/flatpak/flatpak-backend.vala:916
 #: backends/snap/change-progress.vala:111
 #, c-format
 msgid "%s of %s"
@@ -1748,8 +1766,8 @@ msgid "Dependencies no installed package needs any more."
 msgstr "Zależności, których żaden zainstalowany pakiet już nie potrzebuje."
 
 #: backends/eopkg/maintenance-tasks.vala:103
-#: backends/flatpak/flatpak-backend.vala:1049
-#: backends/snap/snap-backend.vala:498
+#: backends/flatpak/flatpak-backend.vala:1138
+#: backends/flatpak/leftover-data.vala:126 backends/snap/snap-backend.vala:498
 msgid "None found"
 msgstr "Nie znaleziono"
 
@@ -1881,71 +1899,81 @@ msgstr "Aktualizacja %s nie została autoryzowana"
 msgid "Updating the firmware of %s failed (fwupdmgr exit %d)"
 msgstr "Aktualizacja firmware %s nie powiodła się (kod wyjścia fwupdmgr %d)"
 
-#: backends/flatpak/flatpak-backend.vala:47
+#: backends/flatpak/flatpak-backend.vala:52
 msgid "Runtimes are updated along with their apps."
 msgstr "Środowiska uruchomieniowe są aktualizowane razem z aplikacjami."
 
-#: backends/flatpak/flatpak-backend.vala:56
+#: backends/flatpak/flatpak-backend.vala:61
 msgid "Apps from Flathub and other Flatpak remotes."
 msgstr "Aplikacje z Flathub i innych zdalnych repozytoriów Flatpak."
 
-#: backends/flatpak/flatpak-backend.vala:57
+#: backends/flatpak/flatpak-backend.vala:62
 msgid "Flatpak apps"
 msgstr "Aplikacje Flatpak"
 
-#: backends/flatpak/flatpak-backend.vala:60
+#: backends/flatpak/flatpak-backend.vala:65
 msgid "Flatpak runtimes"
 msgstr "Środowiska uruchomieniowe Flatpak"
 
-#: backends/flatpak/flatpak-backend.vala:266
+#: backends/flatpak/flatpak-backend.vala:285
 msgid "Runtime"
 msgstr "Środowisko uruchomieniowe"
 
-#: backends/flatpak/flatpak-backend.vala:342
+#: backends/flatpak/flatpak-backend.vala:371
 msgid "There is no Flatpak installation"
 msgstr "Brak instalacji Flatpak"
 
-#: backends/flatpak/flatpak-backend.vala:446
+#: backends/flatpak/flatpak-backend.vala:517
 #, c-format
 msgid "Also adds the Flatpak remote %s."
 msgstr "Dodaje też repozytorium Flatpak %s."
 
-#: backends/flatpak/flatpak-backend.vala:535
+#: backends/flatpak/flatpak-backend.vala:606
 msgid "Flatpak ref"
 msgstr "Odwołanie Flatpak"
 
-#: backends/flatpak/flatpak-backend.vala:604
+#: backends/flatpak/flatpak-backend.vala:669
+msgid ""
+"This version is older than the installed one, which may have saved settings "
+"it can't read."
+msgstr ""
+"Ta wersja jest starsza od zainstalowanej, która mogła zapisać ustawienia, "
+"których ta nie potrafi odczytać."
+
+#: backends/flatpak/flatpak-backend.vala:682
 #, c-format
 msgid "%s has moved to %s, which replaces it and keeps its data."
-msgstr "%s jest teraz dostępne jako %s, które je zastępuje i zachowuje jego dane."
+msgstr ""
+"%s jest teraz dostępne jako %s, które je zastępuje i zachowuje jego dane."
 
-#: backends/flatpak/flatpak-backend.vala:935
-msgid "A remote name may contain letters, digits, dots, dashes and underscores"
+#: backends/flatpak/flatpak-backend.vala:1013
+msgid ""
+"A remote name may contain letters, digits, dots, dashes and underscores"
 msgstr ""
 "Nazwa repozytorium może zawierać litery, cyfry, kropki, myślniki i "
 "podkreślenia"
 
-#: backends/flatpak/flatpak-backend.vala:989
+#: backends/flatpak/flatpak-backend.vala:1067
 msgid "Flatpak remotes"
 msgstr "Repozytoria Flatpak"
 
-#: backends/flatpak/flatpak-backend.vala:992
+#: backends/flatpak/flatpak-backend.vala:1070
 msgid "Flatpak remote"
 msgstr "Repozytorium Flatpak"
 
-#: backends/flatpak/flatpak-backend.vala:994
+#: backends/flatpak/flatpak-backend.vala:1072
 msgid "Link to the project's .flatpakrepo file."
 msgstr "Link do pliku .flatpakrepo projektu."
 
-#: backends/flatpak/flatpak-backend.vala:1027
+#: backends/flatpak/flatpak-backend.vala:1116
 msgid "Remove unused Flatpak runtimes"
 msgstr "Usuń nieużywane środowiska uruchomieniowe Flatpak"
 
-#: backends/flatpak/flatpak-backend.vala:1029
+#: backends/flatpak/flatpak-backend.vala:1118
 msgid "Runtimes no app uses any more."
 msgstr "Środowiska uruchomieniowe, których nie używa już żadna aplikacja."
 
-#: backends/flatpak/flatpak-backend.vala:1050
+#: backends/flatpak/flatpak-backend.vala:1139
 #, c-format
 msgid "%d runtime"
 msgid_plural "%d runtimes"
@@ -1953,11 +1981,11 @@ msgstr[0] "%d środowisko uruchomieniowe"
 msgstr[1] "%d środowiska uruchomieniowe"
 msgstr[2] "%d środowisk uruchomieniowych"
 
-#: backends/flatpak/flatpak-backend.vala:1080
+#: backends/flatpak/flatpak-backend.vala:1169
 msgid "Repair Flatpak installations"
 msgstr "Napraw instalacje Flatpak"
 
-#: backends/flatpak/flatpak-backend.vala:1082
+#: backends/flatpak/flatpak-backend.vala:1171
 msgid ""
 "Downloads damaged or missing files of installed Flatpak apps and runtimes "
 "again."
@@ -1965,22 +1993,63 @@ msgstr ""
 "Pobiera ponownie uszkodzone lub brakujące pliki zainstalowanych aplikacji i "
 "środowisk Flatpak."
 
-#: backends/flatpak/flatpak-backend.vala:1090
+#: backends/flatpak/flatpak-backend.vala:1179
 msgid "Finds and repairs damaged apps and runtimes"
 msgstr "Znajduje i naprawia uszkodzone aplikacje i środowiska"
 
-#: backends/flatpak/flatpak-backend.vala:1116
+#: backends/flatpak/flatpak-backend.vala:1205
 msgid "No Flatpak apps are installed."
 msgstr "Nie zainstalowano żadnych aplikacji Flatpak."
 
-#: backends/flatpak/flatpak-backend.vala:1125
+#: backends/flatpak/flatpak-backend.vala:1214
 msgid "The password wasn't given."
 msgstr "Nie podano hasła."
 
-#: backends/flatpak/flatpak-backend.vala:1126
+#: backends/flatpak/flatpak-backend.vala:1215
 #, c-format
 msgid "flatpak repair failed (exit code %d)."
 msgstr "flatpak repair nie powiodło się (kod wyjścia %d)."
+
+#: backends/flatpak/leftover-data.vala:16
+msgid "Remove leftover Flatpak data"
+msgstr "Usuń pozostałe dane Flatpak"
+
+#: backends/flatpak/leftover-data.vala:18
+msgid "Settings and files of Flatpak apps that are no longer installed."
+msgstr "Ustawienia i pliki aplikacji Flatpak, które nie są już zainstalowane."
+
+#: backends/flatpak/leftover-data.vala:20
+msgid ""
+"An app that is installed again uses its old data. Selected folders are moved"
+" to the Trash."
+msgstr ""
+"Aplikacja zainstalowana ponownie używa swoich starych danych. Zaznaczone "
+"foldery są przenoszone do kosza."
+
+#: backends/flatpak/leftover-data.vala:21
+msgid "Move to Trash"
+msgstr "Przenieś do kosza"
+
+#: backends/flatpak/leftover-data.vala:127
+#, c-format
+msgid "From %d removed app"
+msgid_plural "From %d removed apps"
+msgstr[0] "Z %d usuniętej aplikacji"
+msgstr[1] "Z %d usuniętych aplikacji"
+msgstr[2] "Z %d usuniętych aplikacji"
+
+#: backends/flatpak/leftover-data.vala:163
+#, c-format
+msgid "Couldn't be moved to the Trash: %s"
+msgstr "Nie udało się przenieść do kosza: %s"
+
+#: backends/flatpak/leftover-data.vala:164
+msgid "Nothing was removed."
+msgstr "Nic nie zostało usunięte."
+
+#: backends/flatpak/leftover-data.vala:164
+msgid "The space is freed when the Trash is emptied."
+msgstr "Miejsce zostanie zwolnione po opróżnieniu kosza."
 
 #: backends/snap/snap-backend.vala:22
 msgid "Apps from the Snap Store."
@@ -2072,10 +2141,21 @@ msgstr "Nie jest już oferowany przez swoje źródło."
 msgid "%s files can't be installed"
 msgstr "Plików %s nie można zainstalować"
 
-#: lib/sources.vala:96
+#: lib/sources.vala:107
 msgid "This source can't be changed"
 msgstr "Tego źródła nie można zmienić"
 
 #: lib/transaction.vala:129
 msgid "Waiting for another package manager to finish…"
 msgstr "Oczekiwanie na zakończenie innego menedżera pakietów…"
+
+#, c-format
+#~ msgid ""
+#~ "Lists packages for building software (%s) in search results. When off, they "
+#~ "appear once that part of the name is typed."
+#~ msgstr ""
+#~ "Pokazuje w wynikach wyszukiwania pakiety do budowania oprogramowania (%s). "
+#~ "Gdy wyłączone, pojawiają się po wpisaniu tej części nazwy."
+
+#~ msgid "Up to date"
+#~ msgstr "Aktualne"

@@ -644,7 +644,12 @@ namespace SolSM.App {
             pages.visible_child_name = "updates";
             yield refresh (false);
             print ("smoke: refresh done\n");
+            // It writes the background check's time. A reload for that would land in the next steps.
+            if (check_monitor != null) check_monitor.cancel ();
+            check_monitor = null;
+            if (!yield updates.smoke_last_checked ()) { print ("smoke: \"Last checked\" is wrong\n"); Process.exit (1); }
             if (!yield updates.smoke_late_notes ()) { print ("smoke: notes that come late are drawn over the list\n"); Process.exit (1); }
+            if (!yield updates.smoke_saved_notes ()) { print ("smoke: saved notes aren't shown at once, or don't stay\n"); Process.exit (1); }
             var acts = updates.smoke_actions ();
             try {
                 var plans = yield registry.plan (acts);
@@ -666,6 +671,11 @@ namespace SolSM.App {
             print ("smoke: %d file type switch(es) work\n", flipped);
             if (flipped != 2) Process.exit (1);
             prefs.destroy ();
+            var step = new StepRow (Phase.DOWNLOADING, null, 0);
+            step.set_counts (0, 1);
+            step.mark_state (StepState.DONE);
+            if (step.count_text != "1 / 1") { print ("smoke: a finished step says %s\n", step.count_text); Process.exit (1); }
+            if (!yield smoke_choice ()) { print ("smoke: choosing what a task removes fails\n"); Process.exit (1); }
             // The window can't be closed in the middle of a change.
             begin_work ("Test", "sm-updates-symbolic");
             // A transaction that reports before the progress screen follows it.
@@ -684,6 +694,23 @@ namespace SolSM.App {
             if (!yield smoke_ticks (acts)) { print ("smoke: ticks for what wasn't done: %s\n", progress.smoke_steps ()); Process.exit (1); }
             print ("smoke: OK\n");
             close ();   // as with its X; the app quits with it
+        }
+
+        /* A dialog that offers things to remove starts with none, and gives back only what was selected. */
+        private async bool smoke_choice () {
+            ChoiceTask? task = null;
+            foreach (var t in registry.get_maintenance_tasks ()) if (t is ChoiceTask) task = (ChoiceTask) t;
+            if (task == null) return false;
+            TaskEstimate est;
+            try { est = yield task.estimate (); } catch (Error e) { return false; }
+            var dlg = new ChoiceDialog (this, task, est.choices);
+            dlg.present ();
+            yield pause (200);
+            bool right = dlg.chosen ().length == 0 && !dlg.smoke_can_go ();
+            dlg.smoke_select (1);
+            right &= dlg.smoke_can_go () && string.joinv (" ", dlg.chosen ()) == est.choices[1].id;
+            dlg.destroy ();
+            return right;
         }
 
         /* Several sources, of which the second is canceled: its steps get no tick when the next ones run. */
@@ -839,6 +866,8 @@ namespace SolSM.App {
         }
 
         public async bool confirm_task (MaintenanceTask task, TaskEstimate? est) {
+            var choice = task as ChoiceTask;
+            if (choice != null) return yield choose_items (choice);
             var body = new StringBuilder (task.description);
             if (est != null && est.reclaimable_bytes > 0)
                 body.append ("\n\n" + _("This frees about %s.").printf (Format.size ((int64) est.reclaimable_bytes)));
@@ -847,6 +876,24 @@ namespace SolSM.App {
             return yield Util.ask (this, Gtk.MessageType.QUESTION, "%s?".printf (task.title), body.str,
                               Format.task_action (task.impact).replace ("…", ""), task.impact == TaskImpact.REVIEW,
                               est != null ? listed (est.items) : "");
+        }
+
+        /* Asks what the task should remove. The list is made anew, as Try Again comes here too. */
+        private async bool choose_items (ChoiceTask task) {
+            TaskEstimate est;
+            try {
+                est = yield task.estimate ();
+            } catch (Error e) {
+                show_error (_("Couldn't check: %s").printf (e.message));
+                return false;
+            }
+            var dlg = new ChoiceDialog (this, task, est.choices);
+            var r = yield Util.run_dialog (dlg);
+            var ids = dlg.chosen ();
+            dlg.destroy ();
+            if (r != Gtk.ResponseType.ACCEPT || ids.length == 0) return false;
+            task.choose (ids);
+            return true;
         }
 
         public async bool confirm_rollback (HistoryEntry entry, RollbackCheck check) {

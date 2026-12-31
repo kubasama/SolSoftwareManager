@@ -29,8 +29,9 @@ namespace SolSM.Eopkg {
      */
     public const string[] RESTART_PACKAGES = { "glibc", "mesalib", "systemd", "dbus" };
     public const string RESTART_PREFIX = "linux-";
+    public const string DEVEL_SUFFIX = "-devel";
     /* Split packages hidden from search unless searched for. */
-    public const string[] SUBPACKAGE_SUFFIXES = { "-devel", "-dbginfo", "-32bit" };
+    public const string[] SUBPACKAGE_SUFFIXES = { DEVEL_SUFFIX, "-dbginfo", "-32bit" };
 
     public bool is_restart_package (string name) {
         if (name.has_prefix (RESTART_PREFIX)) return true;
@@ -41,6 +42,22 @@ namespace SolSM.Eopkg {
     public bool is_subpackage (string name) {
         foreach (var s in SUBPACKAGE_SUFFIXES) if (name.has_suffix (s)) return true;
         return false;
+    }
+
+    /*
+     * True if a search is for this subpackage and not just for its main package:
+     * "libgee-de" is in "libgee-devel" but not in "libgee". Without a dash it
+     * isn't, or "de" would list them all.
+     */
+    public bool asks_for_subpackage (string query, string name) {
+        return "-" in query && query in name && !(query in main_package (name));
+    }
+
+    /* "libgee" for "libgee-devel" and "libgee-32bit-devel". */
+    public string main_package (string name) {
+        string main = name;
+        while (is_subpackage (main)) main = main.substring (0, main.last_index_of_char ('-'));
+        return main;
     }
 
     public enum Origin {
@@ -128,7 +145,6 @@ namespace SolSM.Eopkg {
         private HashTable<string, AppInfo> appstream_cache = new HashTable<string, AppInfo> (str_hash, str_equal);
         private string history_key_read = "";
         private GenericArray<HistoryEntry> history_cache = new GenericArray<HistoryEntry> ();
-        public bool timing = Environment.get_variable ("SOL_SM_TIMING") != null;
 
         public IndexLoader (string root) {
             this.root = root;
@@ -139,7 +155,7 @@ namespace SolSM.Eopkg {
         }
 
         public IndexSnapshot load (OriginProvider[] providers) throws Error {
-            int64 t = get_monotonic_time ();
+            var timer = new LoadTimer ();
             var s = new IndexSnapshot ();
             var repos = read_repos ();
             var obsolete = new GenericSet<string> (str_hash, str_equal);
@@ -158,7 +174,7 @@ namespace SolSM.Eopkg {
                 }
                 foreach (var o in parsed.obsoletes) obsolete.add (o);
             }
-            tick (ref t, "repo index");
+            timer.tick ("repo index");
 
             // 2. Installed packages.
             var pkgdir = p ("var/lib/eopkg/package");
@@ -178,12 +194,12 @@ namespace SolSM.Eopkg {
             }
             // Forget packages that are gone.
             foreach (var k in installed_cache.get_keys ()) if (!seen.contains (k)) installed_cache.remove (k);
-            tick (ref t, "installed db");
+            timer.tick ("installed db");
 
             // 3. History, and from it the install and update dates.
             s.history = history (out s.history_key);
             apply_dates (s, pkgdir);
-            tick (ref t, "history");
+            timer.tick ("history");
 
             // 4. Auto-installed packages, one per line.
             try {
@@ -196,17 +212,17 @@ namespace SolSM.Eopkg {
             } catch (Error e) { /* optional */ }
 
             s.appinfo = appstream ();
-            tick (ref t, "appstream");
+            timer.tick ("appstream");
 
             // 5. Origin providers.
             foreach (var prov in providers) {
                 try { prov.load (); } catch (Error e) { warning ("%s: %s", prov.id, e.message); }
             }
-            tick (ref t, "origin providers");
+            timer.tick ("origin providers");
 
             classify (s, providers, obsolete);
             hold (s, blacklist ());
-            tick (ref t, "classify");
+            timer.tick ("classify");
 
             // Apps the catalog doesn't have.
             var by_name = menu_entries_by_name ();
@@ -216,7 +232,7 @@ namespace SolSM.Eopkg {
                 if (e.origin != Origin.REPO) read_menu_entry (e, pkgdir);
                 else if (id != null) use_menu_entry (e, id, true);
             }
-            tick (ref t, "menu entries");
+            timer.tick ("menu entries");
             return s;
         }
 
@@ -503,13 +519,6 @@ namespace SolSM.Eopkg {
             appstream_key = key.str;
             appstream_cache = map;
             return map;
-        }
-
-        private void tick (ref int64 t, string label) {
-            if (!timing) return;
-            var now = get_monotonic_time ();
-            stderr.printf ("  [load] %-16s %5" + int64.FORMAT + " ms\n", label, (now - t) / 1000);
-            t = now;
         }
     }
 

@@ -57,9 +57,12 @@ namespace SolSM.App {
 
             foreach (var c in devices.get_children ()) c.destroy ();
             int ups = 0;
+            foreach (var p in devs) if (p.state == PackageState.UPDATABLE) ups++;
+            var cols = new RowColumns ();
             foreach (var p in devs) {
-                if (p.state == PackageState.UPDATABLE) ups++;
-                devices.add (device_row (p));
+                var row = new FirmwareRow (p, host, cols, ups > 0);
+                row.set_data<Package> ("package", p);
+                devices.add (row);
             }
             string text;
             if (devs.length == 0) text = _("No devices that can get firmware updates.");
@@ -70,49 +73,25 @@ namespace SolSM.App {
 
             devices.show_all ();
         }
+    }
 
-        private Gtk.ListBoxRow device_row (Package p) {
-            var row = new Gtk.ListBoxRow ();
-            row.set_data<Package> ("package", p);
-            var box = Util.row_box ();
-            var icon = Util.package_icon (p, 32);
-            box.add (icon);
-            Responsive.hide_when_compact (icon);
-            var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-            text.hexpand = true;
-            text.valign = Gtk.Align.CENTER;
-            var name = new Gtk.Label (p.name);
-            name.xalign = 0;
-            name.ellipsize = Pango.EllipsizeMode.END;
-            name.width_chars = 10;
-            name.get_style_context ().add_class ("sm-pkg-name");
-            text.add (name);
-            var sum = Util.dim_label (p.summary ?? "");
-            sum.ellipsize = Pango.EllipsizeMode.END;
-            text.add (sum);
-            box.add (text);
-
-            if (p.state == PackageState.UPDATABLE) {
-                var v = Util.dim_label (Format.version_change (p));
-                v.ellipsize = Pango.EllipsizeMode.END;
-                v.max_width_chars = 24;
-                box.add (v);
-                Responsive.hide_when_narrow (v);
-                var b = new Gtk.Button.with_label (_("Update"));
-                b.get_style_context ().add_class ("suggested-action");
-                b.valign = Gtk.Align.CENTER;
-                if (p.needs_reboot) b.tooltip_text = _("Applied on the next restart");
-                b.clicked.connect (() => host.apply.begin ({ new PackageAction (ActionKind.UPGRADE, p.pkg_ref) }, Operation.UPDATE));
-                box.add (b);
-            } else {
-                var v = Util.dim_label (p.installed_version ?? "");
-                v.ellipsize = Pango.EllipsizeMode.END;
-                v.max_width_chars = 16;
-                v.tooltip_text = _("Up to date");
-                box.add (v);
-            }
-            row.add (box);
-            return row;
+    /* A device, looking like a package in Browse and Installed. */
+    public class FirmwareRow : PackageRow {
+        /* keep_place: without an update, leaves the space of the button other devices have. */
+        public FirmwareRow (Package p, PageHost host, RowColumns cols, bool keep_place) {
+            base (cols, 18);   // "0.1.42 → 0.1.46"
+            Util.set_package_icon (icon, p, Util.LIST_ICON_SIZE);
+            title.label = p.name;
+            sum.label = p.summary ?? "";
+            bool update = p.state == PackageState.UPDATABLE;
+            version.set_text (update ? Format.version_change (p) : p.installed_version ?? "");
+            if (update && p.needs_reboot)
+                Util.set_badges (badges, { Util.BadgeSpec () { text = _("restart"), css = "reboot", tip = _("Applied on the next restart") } });
+            button.label = _("Update");
+            button.get_style_context ().add_class ("suggested-action");
+            button.clicked.connect (() => host.apply.begin ({ new PackageAction (ActionKind.UPGRADE, p.pkg_ref) }, Operation.UPDATE));
+            button.set_child_visible (update);
+            button.no_show_all = !update && !keep_place;
         }
     }
 }

@@ -18,6 +18,7 @@ if app_enabled
     'history-model.vala',
     'window.vala',
     'updates-page.vala',
+    'choice-dialog.vala',
     'plan-dialog.vala',
     'progress-view.vala',
     'settings.vala',
@@ -82,10 +83,12 @@ if app_enabled
     vala_args: app_vala_args + ['--define=MOCK_BACKENDS'],
   )
   # Opens every page. Fails on any GTK critical.
+  # On Xvfb's screen: GTK would take a Wayland desktop first, where a covered window isn't drawn.
   xvfb_run = find_program('xvfb-run', required: false)
   if xvfb_run.found()
     smoke_env = environment(['SOL_SM_SMOKE=1', 'SOL_SM_SYNC_NOTES_FILE=' + meson.project_source_root() / 'notes' / 'sync-notes' / 'tests' / 'data' / 'sync-notes.json',
             'SOL_SM_SYNC_FEED_FILE=' + meson.project_source_root() / 'notes' / 'sync-notes' / 'tests' / 'data' / 'sync-notes.xml', 'G_DEBUG=fatal-criticals', 'NO_AT_BRIDGE=1',
+            'GDK_BACKEND=x11',
             'XDG_CONFIG_HOME=' + meson.current_build_dir() / 'smoke-config',
             'XDG_CACHE_HOME=' + meson.current_build_dir() / 'smoke-cache'])
     # A desktop file for the demo app, which Preferences needs for its file type switches.

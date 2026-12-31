@@ -516,6 +516,15 @@ namespace SolSM.App {
             box.reorder_child (hint_line, box.get_children ().index (sources_list));   // above the list
             fill_sources ();
 
+            // Only for package managers that have such packages.
+            bool devel = false;
+            foreach (var b in registry.get_backends ()) devel |= b is DevelopmentPackages;
+            if (devel) {
+                var browse = section (box, _("Browse"));
+                browse.add (switch_row (_("Show development packages"),
+                                        _("Shows packages for building software in search results."), "show-development"));
+            }
+
             foreach (var fw in registry.get_backends (true)) {
                 if (!(fw is DeviceProvider)) continue;
                 var firmware = section (box, _("Firmware"));

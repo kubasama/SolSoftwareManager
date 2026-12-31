@@ -71,6 +71,11 @@ namespace SolSM.App {
         public OperationView view { get; construct; }
         /* True while something is changing the system. */
         public bool working { get; private set; default = false; }
+        /*
+         * True from a click until its question is answered. Planning or measuring
+         * first can take a while, with no dialog yet to block a second click.
+         */
+        private bool asking = false;
 
         /* What "Try Again" repeats: actions with their operation, or a task. */
         private PackageAction[] last_actions = {};
@@ -97,9 +102,18 @@ namespace SolSM.App {
             if (working || actions_in.length == 0) return;
             PackageAction[] actions = actions_in;   // async methods don't copy array parameters
             yield view.wait_for_refresh ();
-            if (working) return;
+            if (working || asking) return;
+            asking = true;
+            Plan[]? plans = yield plan_and_ask (actions, op);
+            asking = false;
+            if (plans != null) yield run_plans (plans, op);
+        }
+
+        /* The plans to run, or null if there is nothing to do or the user doesn't want it. */
+        private async Plan[]? plan_and_ask (PackageAction[] actions_in, Operation op) {
+            PackageAction[] actions = actions_in;
             remember (actions, op, null, null);
-            if (!yield allowed_with_pending_updates (actions)) return;
+            if (!yield allowed_with_pending_updates (actions)) return null;
 
             Plan[] plans;
             try {
@@ -107,17 +121,17 @@ namespace SolSM.App {
             } catch (Error e) {
                 var info = ErrorInfo.explain (e);
                 view.show_error (info.hint != "" ? "%s. %s".printf (info.title, info.hint) : e.message);
-                return;
+                return null;
             }
             if (plans.length == 0) {
                 view.show_toast (_("Nothing to do"));
-                return;
+                return null;
             }
-            if (yield would_update_partly (plans)) return;
+            if (yield would_update_partly (plans)) return null;
             var shown = new GenericSet<string> (str_hash, str_equal);
             while (true) {
                 GenericArray<Package> extra;
-                if (!yield view.confirm_plans (plans, op, out extra)) return;
+                if (!yield view.confirm_plans (plans, op, out extra)) return null;
                 if (extra.length == 0) break;
                 // Plan again with the dependencies the user also wants removed.
                 changes_of (plans, shown);
@@ -129,7 +143,7 @@ namespace SolSM.App {
                     plans = yield registry.plan (actions);
                 } catch (Error e) {
                     view.show_error (e.message);
-                    return;
+                    return null;
                 }
                 remember (actions, op, null, null);
                 // Nothing runs that wasn't shown: if the new plan does more, ask again.
@@ -139,7 +153,7 @@ namespace SolSM.App {
                 foreach (var c in now.get_values ()) if (!shown.contains (c)) more = true;
                 if (!more) break;
             }
-            yield run_plans (plans, op);
+            return plans;
         }
 
         /* Adds every change in the plans to a set, like "remove eopkg:krita". */
@@ -271,8 +285,11 @@ namespace SolSM.App {
         /* Runs a maintenance task after confirmation. True if it succeeded. */
         public async bool run_task (MaintenanceTask task, TaskEstimate? est) {
             yield view.wait_for_refresh ();
-            if (working) return false;
-            if (!yield view.confirm_task (task, est)) return false;
+            if (working || asking) return false;
+            asking = true;
+            bool go = yield view.confirm_task (task, est);
+            asking = false;
+            if (!go) return false;
 
             remember ({}, Operation.UPDATE, task, est);
             working = true;
@@ -296,15 +313,17 @@ namespace SolSM.App {
         /* Rolls back after showing what changes. */
         public async void run_rollback (HistoryProvider hp, HistoryEntry entry) {
             yield view.wait_for_refresh ();
-            if (working) return;
-            RollbackCheck check;
+            if (working || asking) return;
+            asking = true;
+            bool go = false;
             try {
-                check = yield hp.check_rollback (entry);
+                var check = yield hp.check_rollback (entry);
+                go = yield view.confirm_rollback (entry, check);
             } catch (Error e) {
                 view.show_error (e.message);
-                return;
             }
-            if (!yield view.confirm_rollback (entry, check)) return;
+            asking = false;
+            if (!go) return;
 
             remember ({}, Operation.UPDATE, null, null);
             working = true;

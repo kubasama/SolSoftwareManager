@@ -10,16 +10,29 @@ namespace SolSM.App.Snapshot {
         return Path.build_filename (Environment.get_user_cache_dir (), "sol-sm", "updates.json");
     }
 
-    /* Changed after every background check. */
+    /* Written after every background check: the time of the last one that reached every source. */
     public string check_stamp_path () {
         return Path.build_filename (Environment.get_user_cache_dir (), "sol-sm", "background-check");
     }
 
-    /* Tells a running app that the package lists may have changed. */
-    public void mark_background_check () {
+    /* Unix time of the last background check that reached every source, 0 if none did. */
+    public int64 last_background_check () {
+        try {
+            string s;
+            FileUtils.get_contents (check_stamp_path (), out s);
+            return int64.parse (s.strip ());
+        } catch (Error e) { return 0; }
+    }
+
+    /* Tells a running app that the package lists may have changed. Only a complete check counts as the last one. */
+    public void mark_background_check (bool complete) {
+        set_background_check (complete ? get_real_time () / 1000000 : last_background_check ());
+    }
+
+    public void set_background_check (int64 time) {
         try {
             DirUtils.create_with_parents (Path.get_dirname (check_stamp_path ()), 0755);
-            FileUtils.set_contents (check_stamp_path (), (get_real_time () / 1000000).to_string () + "\n");
+            FileUtils.set_contents (check_stamp_path (), time.to_string () + "\n");
         } catch (Error e) {
             debug ("background check not marked: %s", e.message);
         }

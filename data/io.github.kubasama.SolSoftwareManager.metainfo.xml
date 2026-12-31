@@ -41,6 +41,18 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-31">
+      <description>
+        <p>Maintenance can remove the data that removed Flatpak apps left behind. Each folder is selected by hand and moved to the Trash.</p>
+        <p>Opening a newer .flatpak file of an installed app offers to update it.</p>
+        <p>Browse finds -devel packages while their name is still being typed, and Preferences can list them always.</p>
+        <p>"Last checked" counts background checks too, and no longer stays at "just now".</p>
+        <p>Firmware and Updates have the same icons and rows as the other pages.</p>
+        <p>The sync notes find their forum thread by the forum's tag, whatever its title is. They are shown at once, as the background check downloads them, and kept while the connection fails, and a server that doesn't answer no longer holds them up. Long package lists in them are folded, as on the Solus blog.</p>
+        <p>Flatpak apps load faster at the start.</p>
+        <p>Update steps are listed once and show their full count when done.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-25">
       <description>
         <p>The project is now called Sol Software Manager. The command and package are sol-sm (previously solus-sm). Installing it removes the solus-sm package, and settings, cached data and file associations move over on the first start. If the app was pinned to a panel, it has to be pinned again.</p>

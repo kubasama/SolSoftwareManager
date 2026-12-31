@@ -14,6 +14,9 @@
         infobar.sm-notice button { background: none; border-color: transparent; box-shadow: none; }
         infobar.sm-notice button:hover { background-color: alpha(black, 0.12); }
         .sm-more { color: @theme_selected_bg_color; font-weight: bold; }
+        /* It has an arrow of the app's own, so no space for the usual one. */
+        .sm-fold { -GtkExpander-expander-size: 0; -GtkExpander-expander-spacing: 0; }
+        .sm-fold > title > arrow { -gtk-icon-source: none; min-width: 0; min-height: 0; margin: 0; padding: 0; }
         .sm-day { font-weight: bold; font-size: 0.9em; opacity: 0.8; }
         progressbar.sm-thin trough, progressbar.sm-thin progress { min-height: 3px; }
         @keyframes sm-spin { to { -gtk-icon-transform: rotate(1turn); } }

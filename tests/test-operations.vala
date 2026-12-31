@@ -27,7 +27,12 @@ class FakeView : Object, OperationView {
         events.add ("updates first %d".printf (n));
         return go_to_updates;
     }
-    public async bool confirm_task (MaintenanceTask task, TaskEstimate? est) { events.add ("confirm task"); return answer; }
+    public bool slow_question = false;      // measures first, like a task that offers a choice
+    public async bool confirm_task (MaintenanceTask task, TaskEstimate? est) {
+        events.add ("confirm task");
+        if (slow_question) { Timeout.add (20, confirm_task.callback); yield; }
+        return answer;
+    }
     public async bool confirm_rollback (HistoryEntry entry, RollbackCheck check) { events.add ("confirm rollback"); return answer; }
     public ProgressSink begin_work (string title, string icon) { events.add ("begin " + title); return new LogLines (); }
     public void add_steps (string title, PlanStep[] steps) {}
@@ -221,6 +226,24 @@ async void run_all () {
     view.answer = false;
     check (!yield ops.run_task (task, null), "task not confirmed");
     view.answer = true;
+
+    // A second click while the first one's question is still being prepared.
+    view.slow_question = true;
+    view.events.remove_range (0, view.events.length);
+    be.calls.remove_range (0, be.calls.length);
+    bool first = false;
+    int left = 1;
+    ops.run_task.begin (task, null, (o, r) => { first = ops.run_task.end (r); left--; });
+    check (!yield ops.run_task (task, null), "the same task again: ignored");
+    yield ops.apply (install, Operation.INSTALL);
+    while (left > 0) { Timeout.add (10, run_all.callback); yield; }
+    check (first && view.events.length > 0 && be.calls.length == 0 && !view.saw ("confirm Install"),
+           "one question and one change at a time: " + string.joinv (", ", strv (view.events)));
+    ops.end_work ();
+    view.slow_question = false;
+    yield ops.apply (install, Operation.INSTALL);
+    check (view.saw ("done Installed"), "and the next click works");
+    ops.end_work ();
 
     // The progress heading: the group's title when everything is from one other group.
     var tp = third_party_update ("spotify");

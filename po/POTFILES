@@ -1,4 +1,5 @@
 app/browse-page.vala
+app/choice-dialog.vala
 app/details-view.vala
 app/dialogs.vala
 app/error-info.vala
@@ -26,6 +27,7 @@ backends/eopkg/helper-client.vala
 backends/eopkg/maintenance-tasks.vala
 backends/firmware/fwupd-backend.vala
 backends/flatpak/flatpak-backend.vala
+backends/flatpak/leftover-data.vala
 backends/snap/snap-backend.vala
 notes/sync-notes/sync-notes.vala
 backends/eopkg/third-party/recipes.vala

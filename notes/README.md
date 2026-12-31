@@ -17,6 +17,7 @@ A folder here with a `meson.build` is built. It adds its library to `notes_deps`
 | `is_available ()` | Whether the notes are for this system. Asked once, at start; look at the system (`Environment.get_os_info`), not at package managers |
 | `timing ()` | `ALWAYS`: news on its own, shown with or without updates (the default). `WITH_SYSTEM_UPDATES`: only while the distribution's own packages have updates. `WITH_UPDATES_OF`: only while one of the groups in `updates_of ()` has updates |
 | `updates_of ()` | With `WITH_UPDATES_OF`: ids of update groups, usually a backend's id, e.g. `{ "apt" }`. Just names, so the module still depends on no backend; if it isn't there, neither is the card |
-| `fetch_notes ()` | The card, or null for none. Never throws. Asked on every reload, so cache downloads |
+| `fetch_notes ()` | The card, or null for none. Never throws. Asked on every reload and by the background check, so cache downloads: `Web.CachedText` (`lib/web.vala`) does, and keeps the last good reply while the connection fails |
+| `saved_notes ()` | Optional: what is known without a download. Shown at once, until `fetch_notes ()` answers. `CachedText.saved ()` has it |
 
-What the app does with it: one switch and one card per provider, in the order they register. The card has a title, a short text that opens to the whole one, and links.
+What the app does with it: one switch and one card per provider, in the order they register. The card has a title, a short text that opens to the whole one, and links. `Notes.parts` can split the whole text, so that long lists start folded.

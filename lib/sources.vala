@@ -2,6 +2,17 @@
 namespace SolSM {
 
     /*
+     * For a package manager that keeps the headers for building software in
+     * packages of their own: libgee-devel on Solus and Fedora, libgee-dev on
+     * Debian. Its search leaves them out until their name is typed, or always
+     * lists them if the setting is on. Preferences has it only if a backend
+     * implements this.
+     */
+    public interface DevelopmentPackages : Object {
+        public abstract bool list_development { get; set; }
+    }
+
+    /*
      * Opens package files from outside a source: a Flatpak bundle, a
      * .flatpakref or an .eopkg someone downloaded. The package it returns can
      * be planned and installed like any other of the backend's packages.

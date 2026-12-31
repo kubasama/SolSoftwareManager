@@ -96,6 +96,21 @@ async void run (string fixture) throws Error {
             renamed |= p.name == "renamed-by-test";
         }
         check (renamed && !still, "a changed index is parsed again (" + victim + ")");
+
+        // Development packages stay out of a search until it goes past the main package's name.
+        cut = cut.replace ("<Name>renamed-by-test</Name>", "<Name>libseek-devel</Name>");
+        Thread.usleep (1100000);
+        FileUtils.set_contents (index, cut);
+        yield be.load ();
+        string found = "";
+        foreach (var q in new string[] { "libseek", "seek", "de", "libseek-", "libseek-de", "libseek-devel", "seek-dev", "libseek-x" })
+            foreach (var p in yield be.search (q)) if (p.name == "libseek-devel") found += q + " ";
+        check (found == "libseek- libseek-de libseek-devel seek-dev ", "-devel found while typing it: " + found);
+        be.list_development = true;
+        found = "";
+        foreach (var q in new string[] { "libseek", "seek", "de", "devel", "libseek-de", "libseek-x" })
+            foreach (var p in yield be.search (q)) if (p.name == "libseek-devel") found += q + " ";
+        check (found == "libseek seek libseek-de ", "-devel always listed, by the main package's name: " + found);
     }
 
     // Third Party recipe URLs name the checkout's commit.

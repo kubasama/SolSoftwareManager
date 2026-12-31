@@ -51,6 +51,7 @@ namespace SolSM.App {
             if (!order_hooked) {
                 order_hooked = true;
                 host.settings.source_order_changed.connect (() => run_search.begin ());
+                host.settings.notify["show-development"].connect (() => run_search.begin ());
             }
             if (search.text.strip () != "") yield run_search (true);
         }

@@ -130,7 +130,8 @@ namespace SolSM.App {
         private Gtk.Label detail;
         private Gtk.Button button;
         private TaskEstimate? est = null;
-        public uint64 reclaimable { get { return est != null ? est.reclaimable_bytes : 0; } }
+        /* Without the user's own files, which may still be wanted. */
+        public uint64 reclaimable { get { return est != null && !est.user_data ? est.reclaimable_bytes : 0; } }
 
         public TaskRow (MaintenanceTask task, Backend? provider, PageHost host, RowColumns cols) {
             this.task = task;

@@ -190,16 +190,20 @@ namespace SolSM {
          * For background checks: refreshes each backend that needs no password
          * and isn't busy, so one that can't (eopkg while another tool holds its
          * lock) doesn't hold back the others. Failures are left to the next check.
+         * True if every backend was refreshed.
          */
-        public async void refresh_silently (ProgressSink sink, Cancellable? c = null) {
+        public async bool refresh_silently (ProgressSink sink, Cancellable? c = null) {
+            bool all = true;
             foreach (var b in backends) {
-                if (!b.can_refresh_silently () || b.is_busy ()) continue;
+                if (!b.can_refresh_silently () || b.is_busy ()) { all = false; continue; }
                 try {
                     yield b.refresh (sink, c);
                 } catch (Error e) {
                     debug ("%s: refresh failed: %s", b.id, e.message);
+                    all = false;
                 }
             }
+            return all;
         }
 
         public bool can_refresh_silently () {

@@ -45,6 +45,7 @@ Its state goes to `~/.local/share/sol-sm/example/`. Delete that folder to start 
 | Maintenance page | `MaintenanceProvider` | Clear the download cache; find retired packages |
 | History and rolling back | `HistoryProvider` | Old versions come back from the download cache |
 | Opening package files | `FileProvider`; `Package.file_build` says how the file compares to what is installed | `.expkg` files, installed as local packages |
+| "Show development packages" in Preferences | `DevelopmentPackages`: whether search lists them | None. eopkg has `-devel` |
 | Facts and warnings only it has | `PackageDetails.add_own_fact`, `WarningKind.OWN_TEXT` | None, see `tests/drop-in` |
 | A library with a vapi of its own | `backend_vala_args` in `meson.build` | None. Flatpak has one |
 

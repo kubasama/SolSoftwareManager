@@ -24,7 +24,7 @@ namespace SolSM.Mock {
 
     /* An empty Solus-like backend with all-or-nothing updates and a Third Party group. */
     public MockBackend solus_backend () {
-        var b = new MockBackend ("mock-solus", SourceKind.SYSTEM);
+        var b = new MockSplitBackend ("mock-solus", SourceKind.SYSTEM);
         b.title = "Solus";
         b.configures = true;
         b.note = "Can't be updated separately.";
@@ -150,6 +150,12 @@ namespace SolSM.Mock {
         return p;
     }
 
+    /* One with development packages. */
+    public class MockSplitBackend : MockBackend, DevelopmentPackages {
+        public MockSplitBackend (string id, SourceKind kind) { base (id, kind); }
+        public bool list_development { get; set; default = false; }
+    }
+
     public class MockBackend : Object, Backend, MaintenanceProvider, HistoryProvider, SourceProvider, FileProvider {
         private string _id;
         private SourceKind _source;
@@ -262,6 +268,7 @@ namespace SolSM.Mock {
             // SOL_SM_MOCK_REFRESH_MS simulates a slow update check.
             var slow = Environment.get_variable ("SOL_SM_MOCK_REFRESH_MS");
             if (slow != null) { Timeout.add (int.parse (slow), refresh.callback); yield; }
+            if (Environment.get_variable ("SOL_SM_MOCK_FAIL_REFRESH") != null) throw new BackendError.FAILED ("No answer");
         }
 
         private async void wait () {
@@ -534,6 +541,65 @@ namespace SolSM.Mock {
         }
     }
 
+    /* Notes about the system's updates that write down when they are fetched. */
+    public class LoggingNotes : Object, NotesProvider {
+        private string log;
+        public LoggingNotes (string log) { this.log = log; }
+        public string id { get { return "mock-notes"; } }
+        public string title { get { return "Notes"; } }
+        public string description { get { return "Demo notes."; } }
+        public bool is_available () { return true; }
+        public NotesTiming timing () { return NotesTiming.WITH_SYSTEM_UPDATES; }
+        public async Notes? fetch_notes (Cancellable? c = null) {
+            try { FileUtils.set_contents (log, "fetched\n"); } catch (Error e) { warning ("%s", e.message); }
+            return null;
+        }
+    }
+
+    /* Data of removed apps, to choose from. */
+    public class MockChoiceTask : Object, MaintenanceTask, ChoiceTask {
+        public GenericArray<TaskItem> items = new GenericArray<TaskItem> ();
+        public string[] picked = {};
+        public string removed = "";
+        public MockChoiceTask () {
+            add ("com.jeffser.Alpaca", "Alpaca", 45800000);
+            add ("org.blender.Blender", "Blender", 9300000);
+            add ("me.blueone.linux", "BlueMail", 16600000);
+            add ("dev.luminusos.ZapTide", "dev.luminusos.ZapTide", 6600000);
+            add ("one.ablaze.floorp", "Floorp", 44000000);
+        }
+        private void add (string id, string title, uint64 size) {
+            var i = new TaskItem (id, title, "/nonexistent/" + id);
+            i.size = size;
+            items.add (i);
+        }
+        public string id { get { return "mock.leftover-data"; } }
+        public string title { get { return "Remove leftover Flatpak data"; } }
+        public string description { get { return "Settings and files of Flatpak apps that are no longer installed."; } }
+        public string choice_note { get { return "An app that is installed again uses its old data. Selected folders are moved to the Trash."; } }
+        public string choice_action { get { return "Move to Trash"; } }
+        public TaskImpact impact { get { return TaskImpact.REVIEW; } }
+        public TaskCategory category { get { return TaskCategory.FREE_SPACE; } }
+        public bool needs_root { get { return false; } }
+        public void choose (string[] ids) { picked = ids; }
+        public string? outcome () { return "The space is freed when the Trash is emptied."; }
+        public async TaskEstimate estimate (Cancellable? c = null) throws Error {
+            var e = new TaskEstimate ();
+            e.user_data = true;
+            string[] names = {};
+            foreach (var i in items) { e.reclaimable_bytes += i.size; names += i.title; e.choices.add (i); }
+            e.items = names;
+            e.summary = "From %d removed apps".printf ((int) items.length);
+            return e;
+        }
+        public async void run (ProgressSink sink, Cancellable? c = null) throws Error {
+            sink.set_phase (Phase.REMOVING);
+            foreach (var id in picked)
+                for (int i = 0; i < items.length; i++) if (items[i].id == id) { items.remove_index (i); break; }
+            removed = string.joinv (" ", picked);
+        }
+    }
+
     /* Three Solus updates, one of them needing a restart. */
     public MockBackend three_updates () {
         var b = new MockBackend ("mock", SourceKind.SYSTEM);
@@ -709,6 +775,7 @@ namespace SolSM.Mock {
         var b = flatpak_backend ();
         b.step_ms = 250;
         b.tasks.add (new MockTask ("mock.unused-runtimes", "Remove unused runtimes", 820000000));
+        b.tasks.add (new MockChoiceTask ());
         b.tasks.add (new MockTask ("mock.flatpak-repair", "Repair Flatpak installations", 0, TaskImpact.REPAIR));
         var fh = new PackageSource ("mock-flatpak", "flathub (system)", "https://dl.flathub.org/repo/");
         fh.title = "Flathub";
