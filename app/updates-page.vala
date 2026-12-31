@@ -363,8 +363,14 @@ namespace SolSM.App {
             return fits;
         }
 
-        /* True if saved notes are shown at once, also with the last session's list, and a reload leaves the same card. */
+        /*
+         * True if saved notes are shown at once, also with the last session's
+         * list, and a reload leaves the same card. Also if no module has any.
+         */
         public async bool smoke_saved_notes () {
+            bool any = false;
+            foreach (var p in host.settings.notes_for (model, host.registry)) any |= p.saved_notes () != null;
+            if (!any) return true;
             foreach (var c in notes_box.get_children ()) c.destroy ();
             live = false;
             add_notes ();

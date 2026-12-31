@@ -31,8 +31,16 @@ namespace SolSM.ExampleNotes {
             Object (path: path);
         }
 
-        /* null hides the card: no notes, or too old. Never throws; the updates matter more. */
+        /*
+         * null hides the card: no notes, or too old. Never throws; the updates
+         * matter more. A real module downloads here, with Web.CachedText.
+         */
         public async Notes? fetch_notes (Cancellable? cancellable = null) {
+            return saved_notes ();
+        }
+
+        /* Shown at once, before fetch_notes () has an answer: what the last download left. */
+        public Notes? saved_notes () {
             Json.Object o;
             try {
                 string text;
