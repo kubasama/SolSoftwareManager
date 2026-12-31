@@ -445,6 +445,8 @@ int main (string[] args) {
         print ("skipped: Flatpak doesn't work under fakeroot\n");
         return 77;   // meson: skipped
     }
+    // Package builds set one date for everything they make. Here a newer build has to be newer.
+    Environment.unset_variable ("SOURCE_DATE_EPOCH");
     var loop = new MainLoop ();
     if (args.length > 1 && args[1] == "drive-away") drive_away.begin (() => loop.quit ());
     else run.begin (() => loop.quit ());

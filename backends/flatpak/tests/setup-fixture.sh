@@ -4,6 +4,7 @@
 # libflatpak looks for it. Enough to test loading, search, sources and
 # maintenance without network or real apps.
 set -e
+unset SOURCE_DATE_EPOCH   # package builds set it; the test makes newer builds of the app later
 H="$1"; rm -rf "$H"; mkdir -p "$H"
 export HOME="$H" XDG_DATA_HOME="$H/.local/share" FLATPAK_USER_DIR="$H/.local/share/flatpak"
 ostree init --repo="$H/repo" --mode=archive >/dev/null
