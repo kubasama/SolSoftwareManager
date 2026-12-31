@@ -39,11 +39,14 @@ namespace SolSM.Fp {
         private static GenericSet<string> in_use (Cancellable? c) throws Error {
             var ids = new GenericSet<string> (str_hash, str_equal);
             var all = new GenericArray<Flatpak.Installation> ();
-            foreach (var i in Flatpak.get_system_installations (c)) {
-                // One on a drive that isn't connected looks empty to libflatpak, without an error.
-                if (i.get_id () != "default")
-                    i.get_path ().get_child ("repo").query_info (FileAttribute.STANDARD_TYPE, FileQueryInfoFlags.NONE, c);
-                all.add (i);
+            foreach (var i in Flatpak.get_system_installations (c)) all.add (i);
+            // libflatpak leaves out one it can't open, such as on a drive that isn't connected
+            // (as root it makes a new, empty one there), and only logs a warning.
+            foreach (var path in configured_installations (c)) {
+                path.get_child ("repo").enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NONE, c);
+                bool found = false;
+                foreach (var i in all) found |= i.get_path ().equal (path);
+                if (!found) throw new IOError.FAILED (path.get_path ());
             }
             all.add (new Flatpak.Installation.user (c));
             foreach (var i in all) {
@@ -63,6 +66,23 @@ namespace SolSM.Fp {
                 if (app != null) ids.add (app);
             }
             return ids;
+        }
+
+        /* Where the system installations besides the usual one are, from Flatpak's configuration (flatpak-installation(5)). */
+        private static GenericArray<File> configured_installations (Cancellable? c) throws Error {
+            var r = new GenericArray<File> ();
+            var dir = File.new_build_filename (Environment.get_variable ("FLATPAK_CONFIG_DIR") ?? "/etc/flatpak", "installations.d");
+            if (!dir.query_exists (c)) return r;
+            var en = dir.enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NONE, c);
+            FileInfo? f;
+            while ((f = en.next_file (c)) != null) {
+                if (!f.get_name ().has_suffix (".conf")) continue;
+                var kf = new KeyFile ();
+                kf.load_from_file (dir.get_child (f.get_name ()).get_path (), KeyFileFlags.NONE);
+                foreach (var g in kf.get_groups ())
+                    if (g.has_prefix ("Installation ") && kf.has_key (g, "Path")) r.add (File.new_for_path (kf.get_string (g, "Path")));
+            }
+            return r;
         }
 
         /*
